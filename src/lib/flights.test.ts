@@ -168,6 +168,15 @@ describe('flight trip-date guidance', () => {
             status: 'inside',
             message: 'Falls within your trip dates (Mon 4 – Fri 8 Jan 2027).',
         });
+        const singleDay = { startDate: '2027-01-04', endDate: '2027-01-04' };
+        expect(flightDateTripNote('incoming', '2027-01-04', singleDay)).toEqual({
+            status: 'aligned',
+            message: 'Matches your trip start date (Mon 4 Jan 2027) — arrival day.',
+        });
+        expect(flightDateTripNote('outgoing', '2027-01-04', singleDay)).toEqual({
+            status: 'aligned',
+            message: 'Matches your trip end date (Mon 4 Jan 2027) — departure day.',
+        });
         expect(flightDateTripNote('incoming', '2027-01-06', null)).toBeNull();
         expect(flightDateTripNote('incoming', 'not-a-date', trip)).toBeNull();
     });
