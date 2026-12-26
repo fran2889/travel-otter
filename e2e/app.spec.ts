@@ -181,6 +181,67 @@ test('explore: filters, Polish-friendly search and persistent favourites', async
     await expect(page.locator('.place-card')).toHaveCount(40);
 });
 
+test('quick add: one-tap add, Undo/Edit toast and choose day dialog', async ({ page }) => {
+    await page.goto('/');
+    const barbican = card(page, 'Barbican & City Walls');
+    await expect(barbican.getByRole('button', { name: 'Choose day and time for Barbican & City Walls' })).toBeVisible();
+
+    await barbican.getByRole('button', { name: 'Add Barbican & City Walls to your plan' }).click();
+
+    const toast = page.locator('.toast');
+    await expect(toast).toContainText('Added Barbican & City Walls to Day 1 at 19:30');
+    await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(toast.getByRole('button', { name: 'Edit' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(
+        await readStorage<Array<{ placeId: string; day: number; time: string }>>(page, STORAGE.schedule)
+    ).toContainEqual(expect.objectContaining({ placeId: 'barbican', day: 1, time: '19:30' }));
+
+    // Undo restores the unscheduled card.
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await expect(barbican.getByRole('button', { name: 'Add Barbican & City Walls to your plan' })).toBeVisible();
+    expect(await readStorage<Array<{ placeId: string }>>(page, STORAGE.schedule)).not.toContainEqual(
+        expect.objectContaining({ placeId: 'barbican' })
+    );
+
+    // The secondary action still opens the day & time dialog.
+    await barbican.getByRole('button', { name: 'Choose day and time for Barbican & City Walls' }).click();
+    const chooseDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
+    await expect(chooseDialog).toBeVisible();
+    await chooseDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(chooseDialog).toBeHidden();
+
+    // Quick add again, then use the Edit toast action to open the scheduling dialog.
+    await barbican.getByRole('button', { name: 'Add Barbican & City Walls to your plan' }).click();
+    await page.locator('.toast').getByRole('button', { name: 'Edit' }).click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit stop' });
+    await expect(editDialog).toBeVisible();
+    await expect(editDialog.getByLabel('Start time')).toHaveValue('19:30');
+    const dayStops = editDialog.locator('.schedule-day-stops');
+    await expect(dayStops).toContainText('Royal Castle');
+    await expect(dayStops).toContainText('13:30–15:00');
+    await expect(dayStops).not.toContainText('Barbican & City Walls');
+    await editDialog.getByRole('button', { name: 'Close schedule dialog' }).click();
+    await expect(editDialog).toBeHidden();
+    await expect(
+        barbican.getByRole('button', { name: /Edit schedule for Barbican & City Walls — Day 1 at 19:30/ })
+    ).toBeVisible();
+    await expect(barbican.getByRole('button', { name: /Choose day and time/ })).toHaveCount(0);
+
+    // Place details offer the same one-tap add, close the dialog, and allow Undo.
+    await card(page, 'Wilanów Palace & Gardens').locator('.place-card__title-btn').click();
+    const detailDialog = page.getByRole('dialog', { name: 'Wilanów Palace & Gardens' });
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' }).click();
+    await expect(detailDialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Added Wilanów Palace & Gardens to');
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    expect(await readStorage<Array<{ placeId: string }>>(page, STORAGE.schedule)).not.toContainEqual(
+        expect.objectContaining({ placeId: 'wilanow-palace' })
+    );
+});
+
 test('explore & map: shared filters and search carry across tabs', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Search places').fill('paczki');
@@ -233,7 +294,7 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     // Add Barbican from Explore.
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
     await card(page, 'Barbican & City Walls')
-        .getByRole('button', { name: 'Add Barbican & City Walls to your plan' })
+        .getByRole('button', { name: 'Choose day and time for Barbican & City Walls' })
         .click();
 
     const addDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
@@ -245,6 +306,13 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     await addDialog.getByLabel('Start time').fill('14:00');
     await expect(addDialog.locator('.conflict-box')).toContainText('This overlaps with another stop.');
     await expect(addDialog.locator('.conflict-box')).toContainText('Royal Castle: 13:30–15:00');
+    await expect(addDialog.getByRole('button', { name: 'Save anyway' })).toBeVisible();
+
+    // The conflict action applies the next non-overlapping start time (after the castle ends).
+    await addDialog.getByRole('button', { name: 'Use 15:00 instead' }).click();
+    await expect(addDialog.getByLabel('Start time')).toHaveValue('15:00');
+    await expect(addDialog.locator('.conflict-box')).toHaveCount(0);
+    await expect(addDialog.getByRole('button', { name: 'Add to plan' })).toBeVisible();
 
     // Switching day proposes the next slot on Day 2 (18:00).
     await addDialog.locator('label.segmented__option').filter({ hasText: 'Day 2' }).click();
@@ -271,14 +339,14 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     const day2Barbican = page.locator('.day-plan--2 .timeline__card').filter({ hasText: 'Barbican & City Walls' });
     await day2Barbican.getByRole('button', { name: 'Edit day and time for Barbican & City Walls' }).click();
 
-    const editDialog = page.getByRole('dialog', { name: 'Move this stop' });
+    const editDialog = page.getByRole('dialog', { name: 'Edit stop' });
     await expect(editDialog).toBeVisible();
     await expect(editDialog.getByRole('radio', { name: /Day 2/ })).toBeChecked();
     await expect(editDialog.getByLabel('Start time')).toHaveValue('18:00');
     await editDialog.locator('label.segmented__option').filter({ hasText: 'Day 1' }).click();
     await editDialog.getByLabel('Start time').fill('11:45');
     await expect(editDialog.locator('.conflict-box')).toContainText('Wegetariański Bar Mleczny: 12:00–12:45');
-    await editDialog.getByRole('button', { name: 'Save changes' }).click();
+    await editDialog.getByRole('button', { name: 'Save anyway' }).click();
     await expect(editDialog).toBeHidden();
     await expect(page.locator('.toast')).toContainText('Barbican & City Walls moved to Day 1 at 11:45');
     await expect(page.locator('.timeline__card.has-overlap')).toHaveCount(2);
@@ -286,7 +354,7 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     // Tidy it up to 11:30 (ends 12:00) — the overlap warning disappears.
     const day1Barbican = page.locator('.day-plan--1 .timeline__card').filter({ hasText: 'Barbican & City Walls' });
     await day1Barbican.getByRole('button', { name: 'Edit day and time for Barbican & City Walls' }).click();
-    const tidyDialog = page.getByRole('dialog', { name: 'Move this stop' });
+    const tidyDialog = page.getByRole('dialog', { name: 'Edit stop' });
     await tidyDialog.getByLabel('Start time').fill('11:30');
     await expect(tidyDialog.locator('.conflict-box')).toHaveCount(0);
     await tidyDialog.getByRole('button', { name: 'Save changes' }).click();
@@ -423,7 +491,15 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
     // Four dated day columns appear, with weekday-aware closure warnings.
     await expect(page.locator('.day-plan')).toHaveCount(4);
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 4 Jan');
-    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 7 Jan');
+    await expect(page.locator('.day-plan--1 .day-plan__kicker')).toBeVisible();
+    await expect(page.locator('.day-plan--1 .day-plan__summary')).toBeVisible();
+    // Extra days use a compact date heading without repeating the fallback copy.
+    await expect(page.locator('.day-plan--3 #day-3-heading')).toHaveText('Day 3 · Wed 6 Jan');
+    await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 7 Jan');
+    await expect(page.locator('.day-plan--3 .day-plan__kicker')).toHaveCount(0);
+    await expect(page.locator('.day-plan--3 .day-plan__summary')).toHaveCount(0);
+    await expect(page.locator('.day-plan--3')).not.toContainText('Your day, your way');
+    await expect(page.locator('.day-plan--3 .day-plan__stats')).toContainText('0 stops');
     await expect(page.locator('.day-plan--1 .timeline__card').filter({ hasText: 'Royal Castle' })).toContainText(
         'Closed on Mondays.'
     );
@@ -436,6 +512,10 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
     await page.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' }).click();
     const scheduleDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
     await expect(scheduleDialog.getByRole('radio', { name: /Wed 6 Jan/ })).toBeChecked();
+    await expect(
+        scheduleDialog.locator('label.segmented__option').filter({ hasText: 'Wed 6 Jan' }).locator('.segmented__advice')
+    ).toHaveText('Closed');
+    await expect(scheduleDialog.locator('.schedule-day-stops')).toContainText('Nothing else planned for this day yet.');
     await expect(scheduleDialog.locator('.date-advice')).toContainText('Palace closed 21 Dec 2026–31 Jan 2027');
     await scheduleDialog.getByLabel('Start time').fill('10:00');
     await scheduleDialog.getByRole('button', { name: 'Add to plan' }).click();
@@ -464,7 +544,7 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
         .locator('.outside-stop')
         .getByRole('button', { name: /Move Wilanów Palace & Gardens/ })
         .click();
-    const moveDialog = page.getByRole('dialog', { name: 'Move this stop' });
+    const moveDialog = page.getByRole('dialog', { name: 'Edit stop' });
     await expect(moveDialog.locator('.conflict-box')).toContainText('outside your current trip dates');
     await moveDialog.locator('label.segmented__option').filter({ hasText: 'Tue 5 Jan' }).click();
     await moveDialog.getByLabel('Start time').fill('19:00');
@@ -563,7 +643,7 @@ test('plan: extra ideas can add a new day without trip dates and long trips show
     await page
         .locator('.place-card')
         .first()
-        .getByRole('button', { name: /Add .* to your plan/ })
+        .getByRole('button', { name: /Choose day and time for/ })
         .click();
     const longTripDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
     await expect(longTripDialog.getByRole('radio')).toHaveCount(7);
@@ -587,7 +667,7 @@ test('plan: extra ideas can add a new day without trip dates and long trips show
     await page
         .locator('.place-card')
         .first()
-        .getByRole('button', { name: /Add .* to your plan/ })
+        .getByRole('button', { name: /Choose day and time for/ })
         .click();
     const monthTripDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
     await expect(monthTripDialog.getByRole('radio')).toHaveCount(31);
@@ -662,16 +742,46 @@ test('trip: hotel search, door-to-door estimates, map pick and persistence', asy
     const hotelDialog = page.getByRole('dialog', { name: 'Pin your hotel' });
     await hotelDialog.getByRole('button', { name: 'Pick on map' }).click();
     await expect(hotelDialog).toBeHidden();
-    await expect(page.locator('.pick-banner')).toContainText('Drop your hotel pin');
+    const pickPanel = page.locator('.map-pick-panel');
+    await expect(pickPanel).toContainText('Drop your hotel pin');
+    await expect(page.locator('.pick-banner')).toHaveCount(0);
+
+    await expect.poll(() => page.locator('.map-marker').count()).toBeGreaterThan(0);
+
+    // Pick-mode clicks pass through existing markers, including the hotel pin.
+    const hotelMarkerBox = await page.locator('.map-pin--hotel').boundingBox();
+    expect(hotelMarkerBox).not.toBeNull();
+    if (hotelMarkerBox) {
+        await page.mouse.click(
+            hotelMarkerBox.x + hotelMarkerBox.width / 2,
+            hotelMarkerBox.y + hotelMarkerBox.height / 2
+        );
+    }
+
+    // The first click only places a temporary pin; the existing hotel is untouched until confirmed.
+    await expect(page.locator('.map-pin--pending')).toHaveCount(1);
+    await expect(pickPanel).toContainText('Temporary pin placed');
+    await expect(pickPanel.getByRole('button', { name: 'Use this spot' })).toBeVisible();
+    await expect(pickPanel.getByRole('button', { name: 'Choose another spot' })).toBeVisible();
+    await expect(page.locator('.map-hotel-note strong')).toHaveText('Hotel Bristol');
+    expect(nominatim.reverseCalls).toBe(0);
+    expect(await readStorage<{ name: string }>(page, STORAGE.hotel)).toMatchObject({ name: 'Hotel Bristol' });
+
+    // Choosing another spot clears the temporary pin but stays in pick mode.
+    await pickPanel.getByRole('button', { name: 'Choose another spot' }).click();
+    await expect(page.locator('.map-pin--pending')).toHaveCount(0);
+    await expect(pickPanel).toContainText('Drop your hotel pin');
 
     const mapBox = await page.locator('.map-canvas').boundingBox();
-    expect(mapBox).not.toBeNull();
     if (mapBox) {
         await page.mouse.click(mapBox.x + mapBox.width * 0.62, mapBox.y + mapBox.height * 0.42);
     }
+    await expect(page.locator('.map-pin--pending')).toHaveCount(1);
+    await pickPanel.getByRole('button', { name: 'Use this spot' }).click();
 
     await expect(page.locator('.toast')).toContainText('Hotel pinned: Hotel Warszawa');
-    await expect(page.locator('.pick-banner')).toHaveCount(0);
+    await expect(page.locator('.map-pick-panel')).toHaveCount(0);
+    await expect(page.locator('.map-pin--pending')).toHaveCount(0);
     await expect(page.locator('.map-hotel-note strong')).toHaveText('Hotel Warszawa');
     // The old tooltip fades out briefly; wait until only the new hotel label remains.
     await expect(page.locator('.hotel-tooltip')).toHaveCount(1);
@@ -679,15 +789,278 @@ test('trip: hotel search, door-to-door estimates, map pick and persistence', asy
     expect(nominatim.reverseCalls).toBe(1);
     expect(await readStorage<{ name: string }>(page, STORAGE.hotel)).toMatchObject({ name: 'Hotel Warszawa' });
 
-    // Cancelling pick mode leaves the hotel untouched.
+    // Cancelling pick mode clears a pending pin and leaves the hotel untouched.
     await page.locator('.primary-nav').getByRole('link', { name: 'Trip', exact: true }).click();
     await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
     await page.getByRole('dialog', { name: 'Pin your hotel' }).getByRole('button', { name: 'Pick on map' }).click();
-    await expect(page.locator('.pick-banner')).toBeVisible();
-    await page.locator('.pick-banner').getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.locator('.pick-banner')).toHaveCount(0);
+    await expect(pickPanel).toBeVisible();
+    const cancelMapBox = await page.locator('.map-canvas').boundingBox();
+    if (cancelMapBox) {
+        await page.mouse.click(cancelMapBox.x + cancelMapBox.width * 0.5, cancelMapBox.y + cancelMapBox.height * 0.5);
+    }
+    await expect(page.locator('.map-pin--pending')).toHaveCount(1);
+    await pickPanel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(pickPanel).toHaveCount(0);
+    await expect(page.locator('.map-pin--pending')).toHaveCount(0);
     expect(nominatim.reverseCalls).toBe(1);
     await expect(page.locator('.map-hotel-note strong')).toHaveText('Hotel Warszawa');
+});
+
+test('trip: hotel search combobox keyboard navigation, retry and quick searches', async ({ page }) => {
+    const nominatim = await mockNominatim(page);
+    await page.goto('/#/warsaw/trip');
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Add hotel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    const search = dialog.getByRole('combobox', { name: 'Hotel name or address' });
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+
+    // Existing validation message for very short queries, with no retry action.
+    await search.fill('a');
+    await dialog.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(dialog.locator('.form-error')).toContainText('Type at least 2 characters');
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+
+    // Enter submits the search; results use listbox/option semantics.
+    await search.fill('Hotel');
+    await search.press('Enter');
+    const listbox = dialog.getByRole('listbox', { name: 'Search results' });
+    await expect(listbox.getByRole('option')).toHaveCount(2);
+    await expect(search).toHaveAttribute('aria-expanded', 'true');
+    await expect(search).toHaveAttribute('aria-controls', 'hotel-search-listbox');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+    await expect(listbox.getByRole('option').nth(0)).toHaveAttribute('aria-selected', 'true');
+
+    await search.press('ArrowDown');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-1');
+    await expect(listbox.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await search.press('End');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-1');
+    await search.press('Home');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+    await search.press('ArrowDown');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-1');
+    await search.press('ArrowUp');
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+
+    // Escape closes the list without closing the dialog; ArrowDown reopens it.
+    await search.press('Escape');
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await expect(dialog).toBeVisible();
+    await search.press('ArrowDown');
+    await expect(dialog.getByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+
+    // Leaving the combobox closes the results list.
+    await dialog.locator('.modal__lede').click();
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await search.click();
+    await search.press('ArrowDown');
+    await expect(dialog.getByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+    await search.press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Hotel pinned: Hotel Bristol');
+
+    // Reopen: quick search still works, and lookup errors offer a retry action.
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
+    const reopen = page.getByRole('dialog', { name: 'Pin your hotel' });
+    await reopen.getByRole('button', { name: 'Krakowskie Przedmieście 42', exact: true }).click();
+    await expect(reopen.getByRole('listbox', { name: 'Search results' }).getByRole('option')).toHaveCount(2);
+    await expect.poll(() => nominatim.searchQueries.includes('Krakowskie Przedmieście 42')).toBe(true);
+
+    const retryInput = reopen.getByRole('combobox', { name: 'Hotel name or address' });
+    await retryInput.fill('Broken');
+    await reopen.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(reopen.locator('.hotel-error')).toContainText('Couldn’t reach the address lookup');
+    const retryButton = reopen.getByRole('button', { name: 'Try again' });
+    await expect(retryButton).toBeVisible();
+    await retryButton.click();
+    await expect.poll(() => nominatim.searchQueries.filter(query => query.includes('Broken')).length).toBe(2);
+    await expect(reopen.locator('.hotel-error')).toContainText('Couldn’t reach the address lookup');
+});
+
+test('trip: hotel search clears stale results and cancels in-flight lookups when editing', async ({ page }) => {
+    await mockNominatim(page);
+    let releaseSlowSearch: (() => void) | undefined;
+    const slowSearchGate = new Promise<void>(resolve => {
+        releaseSlowSearch = resolve;
+    });
+    let slowRouteSettled: (() => void) | undefined;
+    const slowRouteDone = new Promise<void>(resolve => {
+        slowRouteSettled = resolve;
+    });
+    await page.route('https://nominatim.openstreetmap.org/**', async route => {
+        const url = new URL(route.request().url());
+        if (url.pathname.includes('/search') && url.searchParams.get('q') === 'Slow Hotel') {
+            await slowSearchGate;
+            try {
+                await route.fallback();
+            } catch {
+                // The request was aborted while the lookup was in flight.
+            } finally {
+                slowRouteSettled?.();
+            }
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.goto('/#/warsaw/trip');
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Add hotel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    const search = dialog.getByRole('combobox', { name: 'Hotel name or address' });
+    const listbox = dialog.getByRole('listbox', { name: 'Search results' });
+
+    await search.fill('Hotel');
+    await search.press('Enter');
+    await expect(listbox.getByRole('option')).toHaveCount(2);
+
+    // Editing the query closes and clears previous results instead of reopening them.
+    await search.fill('Museum');
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await search.press('ArrowDown');
+    await expect(listbox).toHaveCount(0);
+
+    // Editing while a lookup is pending cancels it and clears the searching state.
+    await search.fill('Slow Hotel');
+    await search.press('Enter');
+    await expect(dialog.locator('.hotel-status')).toContainText('Searching Warsaw');
+    await search.fill('Museum');
+    await expect(dialog.locator('.hotel-status')).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    releaseSlowSearch?.();
+    await slowRouteDone;
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('trip: hotel marker opens management, rename keeps pin, remove with undo', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:warsaw:hotel',
+            JSON.stringify({
+                name: 'Hotel Bristol',
+                address: 'Krakowskie Przedmieście 42/44, Warszawa',
+                lat: 52.2419,
+                lng: 21.0155,
+            })
+        );
+    });
+
+    await page.goto('/#/warsaw/map');
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+    await expect(page.locator('.map-pin--hotel')).toHaveCount(1);
+    await expect(page.locator('.hotel-tooltip')).toHaveText('Your hotel');
+
+    // Keyboard activation of the hotel marker opens hotel management.
+    const markerButton = page.getByRole('button', { name: 'Your hotel: Hotel Bristol — open hotel settings' });
+    await markerButton.focus();
+    await expect(markerButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.hotel-current')).toContainText('Hotel Bristol');
+    await dialog.getByRole('button', { name: 'Close hotel dialog' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Clicking the marker opens the same dialog.
+    await page.locator('.map-pin--hotel').click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.hotel-current')).toContainText('Hotel Bristol');
+
+    // Renaming preserves the pinned coordinates and address.
+    await dialog.getByLabel('Hotel name', { exact: true }).fill('Bristol Old Town');
+    await dialog.getByRole('button', { name: 'Save name' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Hotel pinned: Bristol Old Town');
+    await expect(page.locator('.map-hotel-note strong')).toHaveText('Bristol Old Town');
+    expect(await readStorage(page, STORAGE.hotel)).toMatchObject({
+        name: 'Bristol Old Town',
+        address: 'Krakowskie Przedmieście 42/44, Warszawa',
+        lat: 52.2419,
+        lng: 21.0155,
+    });
+
+    // Trip page exposes a direct Remove hotel button with Undo.
+    await page.locator('.primary-nav').getByRole('link', { name: 'Trip', exact: true }).click();
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Bristol Old Town');
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Remove hotel' }).click();
+    await expect(page.locator('.toast')).toContainText('Hotel removed');
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Where are you staying?');
+    expect(await readStorage(page, STORAGE.hotel)).toBeNull();
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Bristol Old Town');
+    expect(await readStorage(page, STORAGE.hotel)).toMatchObject({ name: 'Bristol Old Town' });
+
+    // Remove remains available in the dialog as well.
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
+    const removeDialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    await expect(removeDialog.locator('.hotel-current')).toBeVisible();
+    await removeDialog.locator('.hotel-current').getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(removeDialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Hotel removed');
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Where are you staying?');
+});
+
+test('map: offline pick explains connection need and saves coordinates with explicit fallback', async ({
+    page,
+    context,
+}) => {
+    await page.goto('/#/warsaw/map');
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+    await page.locator('.primary-nav').getByRole('link', { name: 'Trip', exact: true }).click();
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Add hotel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    await expect(dialog.locator('.hotel-offline-note')).toHaveCount(0);
+
+    await context.setOffline(true);
+    await expect(dialog.locator('.hotel-offline-note')).toContainText('address lookup needs a connection');
+    await dialog.getByRole('button', { name: 'Pick on map' }).click();
+    await expect(dialog).toBeHidden();
+    const pickPanel = page.locator('.map-pick-panel');
+    await expect(pickPanel).toContainText('You’re offline — address lookup needs a connection');
+    await expect.poll(() => page.locator('.map-marker').count()).toBeGreaterThan(0);
+
+    const mapBox = await page.locator('.map-canvas').boundingBox();
+    expect(mapBox).not.toBeNull();
+    if (mapBox) {
+        await page.mouse.click(mapBox.x + mapBox.width * 0.5, mapBox.y + mapBox.height * 0.45);
+    }
+    await expect(page.locator('.map-pin--pending')).toHaveCount(1);
+    await expect(pickPanel).toContainText('You’re offline — address lookup needs a connection');
+    await pickPanel.getByRole('button', { name: 'Use this spot' }).click();
+
+    const toast = page.locator('.toast');
+    await expect(toast).toContainText('Address lookup unavailable — pinned at coordinates. Rename it in Trip.');
+    await expect(page.locator('.map-pick-panel')).toHaveCount(0);
+    await expect(page.locator('.map-hotel-note strong')).toHaveText('Dropped pin');
+    const stored = await readStorage<{ name: string; address: string; lat: number; lng: number }>(page, STORAGE.hotel);
+    expect(stored).toMatchObject({ name: 'Dropped pin' });
+    expect(stored?.lat).toEqual(expect.any(Number));
+    expect(stored?.lng).toEqual(expect.any(Number));
+    expect(stored?.address).toMatch(/^-?\d+\.\d{5}, -?\d+\.\d{5}$/);
+
+    // The toast action opens Trip, where the coordinate pin can be renamed.
+    await toast.getByRole('button', { name: 'Open Trip' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trip details');
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Dropped pin');
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
+    const reopen = page.getByRole('dialog', { name: 'Pin your hotel' });
+    await reopen.getByLabel('Hotel name', { exact: true }).fill('Old Town base');
+    await reopen.getByRole('button', { name: 'Save name' }).click();
+    await expect(reopen).toBeHidden();
+    await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Old Town base');
+    expect(await readStorage(page, STORAGE.hotel)).toMatchObject({
+        name: 'Old Town base',
+        address: stored?.address,
+        lat: stored?.lat,
+        lng: stored?.lng,
+    });
+
+    await context.setOffline(false);
 });
 
 test('trip: add, validate, edit, persist and remove incoming and outgoing flights', async ({ page }) => {
@@ -1076,7 +1449,7 @@ test('flights: overnight arrivals land on the next plan day and trip start', asy
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
     const departure = page.locator('.day-plan--4 .day-flight--outgoing');
     await expect(departure).toContainText('W6 1235');
-    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 4 Feb');
+    await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 4 Feb');
 
     // With only the departure date in range, the overnight flight is outside on its arrival day.
     await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates in Trip' }).click();
@@ -1101,7 +1474,7 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
     page,
 }) => {
     await page.goto('/#/warsaw/explore');
-    const detailsButton = page.locator('.place-card').first().getByRole('button', { name: 'Details', exact: true });
+    const detailsButton = page.locator('.place-card').first().locator('.place-card__title-btn');
     await detailsButton.click();
     const detailDialog = page.getByRole('dialog');
     await expect(detailDialog).toBeVisible();
@@ -1115,7 +1488,7 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
     await page.goto('/#/warsaw/plan');
     const editButton = page.locator('button[aria-label^="Edit day and time"]').first();
     await editButton.click();
-    const scheduleDialog = page.getByRole('dialog', { name: 'Move this stop' });
+    const scheduleDialog = page.getByRole('dialog', { name: 'Edit stop' });
     await expect(scheduleDialog).toBeVisible();
     const planHash = await page.evaluate(() => window.location.hash);
     await page.goBack();
@@ -1125,11 +1498,11 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
 
     // Nested dialogs back out one level; Forward must not close the dialog underneath.
     await page.goto('/#/warsaw/explore');
-    await card(page, 'Royal Castle').getByRole('button', { name: 'Details', exact: true }).click();
+    await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
     const nestedDetail = page.getByRole('dialog', { name: 'Royal Castle' });
     await expect(nestedDetail).toBeVisible();
     await nestedDetail.getByRole('button', { name: /Edit schedule · Day 1/ }).click();
-    const nestedSchedule = page.getByRole('dialog', { name: 'Move this stop' });
+    const nestedSchedule = page.getByRole('dialog', { name: 'Edit stop' });
     await expect(nestedSchedule).toBeVisible();
     await page.goBack();
     await expect(nestedSchedule).toBeHidden();
@@ -1144,7 +1517,7 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
     await page.goto('/#/warsaw/explore');
     await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
-    await card(page, 'Royal Castle').getByRole('button', { name: 'Details', exact: true }).click();
+    await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
     await page.getByRole('dialog', { name: 'Royal Castle' }).getByRole('button', { name: 'Show on map' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The map');
     await page.goBack();
@@ -1154,10 +1527,10 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
 
     // Saving a nested schedule closes both dialogs and their history entries together.
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
-    await card(page, 'Royal Castle').getByRole('button', { name: 'Details', exact: true }).click();
+    await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
     const savedDetail = page.getByRole('dialog', { name: 'Royal Castle' });
     await savedDetail.getByRole('button', { name: /Edit schedule/ }).click();
-    const savedSchedule = page.getByRole('dialog', { name: 'Move this stop' });
+    const savedSchedule = page.getByRole('dialog', { name: 'Edit stop' });
     await savedSchedule.getByRole('button', { name: 'Save changes' }).click();
     await expect(savedSchedule).toBeHidden();
     await expect(savedDetail).toBeHidden();
@@ -1167,7 +1540,7 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
     // On a phone viewport the primary detail action stays within the visible dialog area.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/warsaw/explore');
-    await page.locator('.place-card').first().getByRole('button', { name: 'Details', exact: true }).click();
+    await page.locator('.place-card').first().locator('.place-card__title-btn').click();
     const primaryRect = await page.locator('dialog[open] .detail-actions .btn--primary').evaluate(element => {
         const rect = element.getBoundingClientRect();
         return { top: rect.top, bottom: rect.bottom, viewportHeight: window.innerHeight };
@@ -1215,6 +1588,7 @@ test('map: clusters, list selection, details, scheduling and empty filter state'
     const detailDialog = page.getByRole('dialog', { name: 'Royal Castle' });
     await expect(detailDialog).toBeVisible();
     await expect(detailDialog).toContainText('Wednesdays are free');
+    await expect(detailDialog.getByRole('button', { name: /favourites/ })).toHaveCount(1);
     await expect(detailDialog.locator('.detail-fact__links a')).toHaveCount(1);
     await expect(detailDialog.getByRole('link', { name: 'Open in Google Maps' })).toHaveAttribute(
         'href',
@@ -1223,7 +1597,7 @@ test('map: clusters, list selection, details, scheduling and empty filter state'
     await expect(detailDialog.getByRole('link', { name: 'Open in OpenStreetMap' })).toHaveCount(0);
     await detailDialog.getByRole('button', { name: /Edit schedule · Day 1, 13:30/ }).click();
 
-    const scheduleDialog = page.getByRole('dialog', { name: 'Move this stop' });
+    const scheduleDialog = page.getByRole('dialog', { name: 'Edit stop' });
     await expect(scheduleDialog).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.body.classList.contains('modal-open'))).toBe(true);
     // Escape closes the schedule dialog and returns to the place details underneath.
@@ -1258,6 +1632,15 @@ test('map: clusters, list selection, details, scheduling and empty filter state'
     await expect(page.locator('.map-selected__title')).toHaveText('Fotoplastikon Warszawski');
     await page.locator('.map-selected').getByRole('button', { name: 'Back to all places' }).click();
     await expect(page.locator('.map-list-item')).toHaveCount(40);
+
+    // Selected places can be quick-added from the map, then undone.
+    await page.locator('.map-list-item').filter({ hasText: 'Wilanów Palace & Gardens' }).click();
+    const mapSelected = page.locator('.map-selected');
+    await mapSelected.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' }).click();
+    await expect(page.locator('.toast')).toContainText('Added Wilanów Palace & Gardens to');
+    await expect(mapSelected.getByRole('button', { name: 'Edit plan' })).toBeVisible();
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(mapSelected.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' })).toBeVisible();
 });
 
 test('footer: Sources & verification jumps to the sources section', async ({ page }) => {
@@ -1382,6 +1765,19 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
         'true'
     );
 
+    // The rate info control exposes the conversion details without relying on hover.
+    const rateInfoButton = page.getByRole('button', { name: 'Exchange rate details' });
+    await rateInfoButton.click();
+    await expect(rateInfoButton).toHaveAttribute('aria-expanded', 'true');
+    const ratePopover = page.getByRole('region', { name: 'EUR conversion rate' });
+    await expect(ratePopover).toContainText('€1 = 4.0000 zł · National Bank of Poland, 18 Dec 2026');
+    await expect(ratePopover).not.toContainText('out of date');
+    await expect(page.locator('.currency-info-btn.is-stale')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(ratePopover).toHaveCount(0);
+    await expect(rateInfoButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(rateInfoButton).toBeFocused();
+
     const palaceCard = page
         .locator('.place-card')
         .filter({ has: page.getByRole('heading', { name: /Palace of Culture/ }) });
@@ -1419,6 +1815,129 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
         .getByRole('link', { name: /My plan/ })
         .click();
     await expect(page.locator('.plan-overview')).toContainText('85–274 zł');
+});
+
+test('currency: rate popover warns about a stale rate and works on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('https://api.nbp.pl/**', route => route.abort());
+    await page.route('https://api.frankfurter.dev/**', route => route.abort());
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:exchange-rate',
+            JSON.stringify({
+                plnPerEur: 4.2,
+                date: '2026-12-18',
+                source: 'National Bank of Poland',
+                fetchedAt: '2020-01-01T10:00:00.000Z',
+            })
+        );
+    });
+
+    await page.goto('/');
+    const infoButton = page.getByRole('button', { name: 'Exchange rate details' });
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(infoButton).toHaveClass(/is-stale/);
+
+    await infoButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'true');
+    const popover = page.getByRole('region', { name: 'EUR conversion rate' });
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText('€1 = 4.2000 zł · National Bank of Poland, 18 Dec 2026');
+    await expect(popover).toContainText(
+        'This rate may be out of date — it refreshes automatically when euro prices are shown and you’re online.'
+    );
+
+    const box = await popover.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+
+    // Escape closes and returns focus to the trigger.
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+    await expect(infoButton).toBeFocused();
+
+    // Tapping outside also closes it on touch/mobile.
+    await infoButton.click();
+    await expect(popover).toBeVisible();
+    await page.mouse.click(195, 700);
+    await expect(popover).toHaveCount(0);
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('navigation: titles reflect tabs and details, and tab changes move focus to main', async ({ page }) => {
+    await page.goto('/#/warsaw/explore');
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    // Initial load must not steal focus.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe('');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    await expect(page).toHaveTitle('Plan · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // An open place detail is reflected in the title and restored on close.
+    await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
+    const detailDialog = page.getByRole('dialog', { name: 'Royal Castle' });
+    await expect(detailDialog).toBeVisible();
+    await expect(page).toHaveTitle('Royal Castle · Warsaw guide · Warsaw Otter');
+    await detailDialog.getByRole('button', { name: 'Close place details' }).click();
+    await expect(detailDialog).toBeHidden();
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'Map', exact: true }).click();
+    await expect(page).toHaveTitle('Map · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+});
+
+test('map: reduced-motion preference keeps selection and fit controls instant', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/warsaw/map');
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+    await expect(page.locator('.map-list-item')).toHaveCount(40);
+
+    // Sample Leaflet's animated tile transforms across frames to prove the view
+    // lands in one step rather than starting a fly/zoom animation.
+    const clickAndWatchTileTransforms = (querySelector: string, labelText?: string) =>
+        page.evaluate(
+            async ({ selector, text }) => {
+                const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+                const target = text ? candidates.find(element => element.textContent?.includes(text)) : candidates[0];
+                if (!target) throw new Error(`Missing map control: ${selector}${text ? ` (${text})` : ''}`);
+                const signature = () =>
+                    Array.from(document.querySelectorAll<HTMLElement>('.leaflet-tile-container'))
+                        .map(container => container.style.transform)
+                        .join(';');
+                target.click();
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                const settled = signature();
+                await new Promise(resolve => setTimeout(resolve, 150));
+                return { settled, later: signature() };
+            },
+            { selector: querySelector, text: labelText }
+        );
+
+    const selectionMotion = await clickAndWatchTileTransforms('.map-list-item', 'Royal Castle');
+    expect(selectionMotion.later, 'selecting a place should not animate the map').toBe(selectionMotion.settled);
+    await expect(page.locator('.map-selected__title')).toHaveText('Royal Castle');
+    await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
+
+    const fitMotion = await clickAndWatchTileTransforms('button[aria-label="Fit all visible places on the map"]');
+    expect(fitMotion.later, 'fitting places should not animate the map').toBe(fitMotion.settled);
+    await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
+
+    const resetMotion = await clickAndWatchTileTransforms(
+        'button[aria-label="Reset map view to show all places and clear selection"]'
+    );
+    expect(resetMotion.later, 'resetting the map should not animate the map').toBe(resetMotion.settled);
+    await expect(page.locator('.map-selected')).toHaveCount(0);
 });
 
 test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be planned', async ({ page }) => {
@@ -1468,7 +1987,7 @@ test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be pl
     await expect(detailDialog.locator('a[href="https://masterclass.artofliving.pl/en"]')).toHaveCount(1);
 
     // Scheduling suggests the fixed 11:00 start and warns about clashes with the starter Day 1.
-    await detailDialog.getByRole('button', { name: 'Add to my plan' }).click();
+    await detailDialog.getByRole('button', { name: /Choose day and time for Gurudev/ }).click();
     await expect(detailDialog).toBeVisible();
     const scheduleDialog = page.getByRole('dialog', { name: 'Pick a day & time' });
     await expect(scheduleDialog).toBeVisible();
@@ -1478,7 +1997,7 @@ test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be pl
     await expect(scheduleDialog.locator('.event-date-note')).toContainText('fixed calendar date');
     await expect(scheduleDialog.locator('.conflict-box')).toContainText('Walkative Free Walking Tour: 09:00–11:30');
     await expect(scheduleDialog.locator('.conflict-box')).toContainText('Royal Castle: 13:30–15:00');
-    await scheduleDialog.getByRole('button', { name: 'Add to plan' }).click();
+    await scheduleDialog.getByRole('button', { name: 'Save anyway' }).click();
     await expect(scheduleDialog).toBeHidden();
     await expect(detailDialog).toBeHidden();
     await expect(page.locator('.toast')).toContainText('added to Day 1 at 11:00');
@@ -1516,6 +2035,11 @@ test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', asyn
     await page.waitForTimeout(700);
     await audit('Explore');
 
+    await page.getByRole('button', { name: 'Exchange rate details' }).click();
+    await expect(page.getByRole('region', { name: 'EUR conversion rate' })).toBeVisible();
+    await audit('Currency popover');
+    await page.keyboard.press('Escape');
+
     await page.goto('/#/warsaw/trip');
     await page.waitForTimeout(500);
     await audit('Trip');
@@ -1545,6 +2069,15 @@ test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', asyn
         .getByRole('button', { name: 'Close hotel dialog' })
         .click();
 
+    // Map hotel pick confirmation panel.
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Add hotel' }).click();
+    await page.getByRole('dialog', { name: 'Pin your hotel' }).getByRole('button', { name: 'Pick on map' }).click();
+    await page.waitForSelector('.map-pick-panel');
+    await page.waitForTimeout(400);
+    await audit('Map hotel pick');
+    await page.locator('.map-pick-panel').getByRole('button', { name: 'Cancel' }).click();
+    await page.locator('.primary-nav').getByRole('link', { name: 'Trip', exact: true }).click();
+
     // Flight dialog.
     await page.getByRole('button', { name: 'Add incoming' }).click();
     await page.waitForTimeout(350);
@@ -1557,7 +2090,7 @@ test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', asyn
     // Schedule dialog.
     await page.goto('/#/warsaw/explore');
     await card(page, 'Barbican & City Walls')
-        .getByRole('button', { name: 'Add Barbican & City Walls to your plan' })
+        .getByRole('button', { name: 'Choose day and time for Barbican & City Walls' })
         .click();
     await page.waitForTimeout(350);
     await audit('Schedule dialog');
@@ -1708,6 +2241,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 
     for (const selector of [
         '.currency-toggle__option',
+        '.currency-info-btn',
         '.chip',
         '.place-card .heart-btn',
         '.mobile-nav__link',
@@ -1757,7 +2291,13 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     const desktopSizes = await page.evaluate(() => {
-        const selectors = ['.currency-toggle__option', '.chip', '.place-card .heart-btn', '.footer-link'];
+        const selectors = [
+            '.currency-toggle__option',
+            '.currency-info-btn',
+            '.chip',
+            '.place-card .heart-btn',
+            '.footer-link',
+        ];
         return selectors.map(selector => {
             const element = document.querySelector(selector);
             return { selector, height: element?.getBoundingClientRect().height ?? 0 };
@@ -1776,7 +2316,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 });
 
 test('responsive: offline header fits at narrow widths', async ({ browser }) => {
-    for (const width of [320, 421, 440, 460, 461, 480]) {
+    for (const width of [320, 421, 440, 460, 480, 500, 520, 521]) {
         const context = await browser.newContext({ viewport: { width, height: 800 } });
         const page = await context.newPage();
         await page.goto('/', { waitUntil: 'networkidle' });

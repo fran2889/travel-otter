@@ -34,7 +34,14 @@ import {
 import { reverseGeocode } from './lib/geocoding';
 import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
-import { isCuratedPlan, nextEntryId, sanitizeFavourites, sanitizeSchedule, sortSchedule } from './lib/schedule';
+import {
+    getSuggestedSlot,
+    isCuratedPlan,
+    nextEntryId,
+    sanitizeFavourites,
+    sanitizeSchedule,
+    sortSchedule,
+} from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
 import { APP_VERSION } from './lib/version';
 import { EssentialsPage } from './pages/EssentialsPage';
@@ -51,10 +58,18 @@ import type {
     Hotel,
     ScheduleEntry,
     TabId,
+    ToastAction,
     ToastMessage,
     TripDates,
 } from './types';
 
+const TAB_DOCUMENT_TITLES: Record<TabId, string> = {
+    explore: 'Explore',
+    map: 'Map',
+    trip: 'Trip',
+    plan: 'Plan',
+    essentials: 'Essentials',
+};
 // Leaflet, marker clustering and map logic load only when the Map tab is opened.
 const MapPage = lazy(async () => import('./pages/MapPage').then(module => ({ default: module.MapPage })));
 
@@ -106,16 +121,25 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         flightId: string | null;
     } | null>(null);
     const [pickHotelMode, setPickHotelMode] = useState(false);
+    const [pendingPick, setPendingPick] = useState<{ lat: number; lng: number } | null>(null);
     const [pinningHotel, setPinningHotel] = useState(false);
     const [mapFocusId, setMapFocusId] = useState<string | null>(null);
 
     const [toast, setToast] = useState<ToastMessage | null>(null);
     const toastCounter = useRef(0);
     const pickSessionRef = useRef(0);
+    const firstTabRef = useRef(tab);
+    const detailPlace = detailPlaceId ? city.placesById[detailPlaceId] : undefined;
 
-    const showToast = useCallback((text: string, action?: ToastMessage['action'], options?: ToastOptions) => {
+    const showToast = useCallback((text: string, action?: ToastAction | ToastAction[], options?: ToastOptions) => {
+        const actions = action ? (Array.isArray(action) ? action : [action]) : undefined;
         toastCounter.current += 1;
-        setToast({ id: toastCounter.current, text, action, ...options });
+        setToast({
+            id: toastCounter.current,
+            text,
+            actions: actions && actions.length > 0 ? actions : undefined,
+            ...options,
+        });
     }, []);
 
     const dismissToast = useCallback(() => setToast(null), []);
@@ -137,6 +161,21 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
 
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: 'auto' });
+    }, [tab]);
+
+    // Reflect both the active tab and any open place detail in the document title.
+    useEffect(() => {
+        const pageTitle = detailPlace ? detailPlace.name : TAB_DOCUMENT_TITLES[tab];
+        document.title = `${pageTitle} · ${city.name} guide · Warsaw Otter`;
+    }, [city.name, detailPlace, tab]);
+
+    // Move focus to the main content after a user-driven tab change, but never
+    // on first load (so screen readers aren't interrupted before reading the page).
+    useEffect(() => {
+        if (firstTabRef.current === tab) return;
+        firstTabRef.current = tab;
+        if (document.querySelector('dialog[open]')) return;
+        document.getElementById('main-content')?.focus({ preventScroll: true });
     }, [tab]);
 
     // Refresh the single stored EUR→PLN rate at most once per calendar day,
@@ -204,6 +243,36 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const openSchedule = useCallback((placeId: string) => {
         setScheduleTargetId(placeId);
     }, []);
+
+    const quickAddPlace = useCallback(
+        (placeId: string) => {
+            const place = city.placesById[placeId];
+            if (!place) return;
+            if (schedule.some(entry => entry.placeId === placeId)) {
+                openSchedule(placeId);
+                return;
+            }
+
+            const { day, time } = getSuggestedSlot(schedule, tripDates, place, {
+                placesById: city.placesById,
+                fallbackDays: city.defaultDayCount,
+            });
+            const newEntry: ScheduleEntry = { id: nextEntryId(), placeId, day, time };
+            setSchedule(previous =>
+                previous.some(entry => entry.placeId === placeId) ? previous : sortSchedule([...previous, newEntry])
+            );
+            setDetailPlaceId(null);
+            const dayReference = formatDayReference(day, tripDates);
+            showToast(`Added ${place.name} to ${dayReference} at ${time}`, [
+                {
+                    label: 'Undo',
+                    onClick: () => setSchedule(previous => previous.filter(entry => entry.id !== newEntry.id)),
+                },
+                { label: 'Edit', onClick: () => openSchedule(placeId) },
+            ]);
+        },
+        [city.defaultDayCount, city.placesById, openSchedule, schedule, setSchedule, showToast, tripDates]
+    );
 
     const saveSchedule = useCallback(
         (placeId: string, day: DayId, time: string) => {
@@ -289,15 +358,25 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     }, [flights, setTripDates, showToast]);
 
     const saveHotel = useCallback(
-        (nextHotel: Hotel) => {
+        (
+            nextHotel: Hotel,
+            options?: {
+                toastText?: string;
+                toastAction?: ToastAction;
+            }
+        ) => {
             setHotel(nextHotel);
             setHotelDialogOpen(false);
             setPickHotelMode(false);
+            setPendingPick(null);
             setPinningHotel(false);
-            showToast(`Hotel pinned: ${nextHotel.name}`, {
-                label: 'Open map',
-                onClick: () => navigate('map'),
-            });
+            showToast(
+                options?.toastText ?? `Hotel pinned: ${nextHotel.name}`,
+                options?.toastAction ?? {
+                    label: 'Open map',
+                    onClick: () => navigate('map'),
+                }
+            );
         },
         [navigate, setHotel, showToast]
     );
@@ -352,6 +431,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         pickSessionRef.current += 1;
         setHotelDialogOpen(false);
         setPinningHotel(false);
+        setPendingPick(null);
         setPickHotelMode(true);
         setMapFocusId(null);
         navigate('map');
@@ -361,33 +441,50 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         pickSessionRef.current += 1;
         setPickHotelMode(false);
         setPinningHotel(false);
+        setPendingPick(null);
     }, []);
 
-    const pickCoordinate = useCallback(
-        async (lat: number, lng: number) => {
-            if (pinningHotel) return;
-            const session = pickSessionRef.current;
-            setPinningHotel(true);
+    const chooseAnotherSpot = useCallback(() => {
+        if (pinningHotel) return;
+        setPendingPick(null);
+    }, [pinningHotel]);
 
-            let nextHotel: Hotel;
-            try {
-                const result = await reverseGeocode(lat, lng);
-                nextHotel = { name: result.name, address: result.address, lat, lng };
-            } catch {
-                nextHotel = {
+    const pickCoordinate = useCallback(
+        (lat: number, lng: number) => {
+            if (pinningHotel) return;
+            setPendingPick({ lat, lng });
+        },
+        [pinningHotel]
+    );
+
+    const confirmPick = useCallback(async () => {
+        if (!pendingPick || pinningHotel) return;
+        const { lat, lng } = pendingPick;
+        const session = pickSessionRef.current;
+        setPinningHotel(true);
+
+        try {
+            const result = await reverseGeocode(lat, lng);
+            if (pickSessionRef.current !== session) return;
+            setPinningHotel(false);
+            saveHotel({ name: result.name, address: result.address, lat, lng });
+        } catch {
+            if (pickSessionRef.current !== session) return;
+            setPinningHotel(false);
+            saveHotel(
+                {
                     name: 'Dropped pin',
                     address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
                     lat,
                     lng,
-                };
-            }
-
-            if (pickSessionRef.current !== session) return;
-            setPinningHotel(false);
-            saveHotel(nextHotel);
-        },
-        [pinningHotel, saveHotel]
-    );
+                },
+                {
+                    toastText: 'Address lookup unavailable — pinned at coordinates. Rename it in Trip.',
+                    toastAction: { label: 'Open Trip', onClick: () => navigate('trip') },
+                }
+            );
+        }
+    }, [navigate, pendingPick, pinningHotel, saveHotel]);
 
     const showOnMap = useCallback(
         (placeId: string) => {
@@ -398,7 +495,6 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         [navigate]
     );
 
-    const detailPlace = detailPlaceId ? city.placesById[detailPlaceId] : undefined;
     const scheduleTarget = scheduleTargetId ? city.placesById[scheduleTargetId] : undefined;
     const scheduleTargetEntry = scheduleTarget
         ? (schedule.find(entry => entry.placeId === scheduleTarget.id) ?? null)
@@ -434,19 +530,23 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     currency={currency}
                     exchangeRate={exchangeRate}
                     pickMode={pickHotelMode}
+                    pendingPick={pendingPick}
                     pinning={pinningHotel}
                     initialPlaceId={mapFocusId}
                     filters={filters}
                     onFiltersChange={setFilters}
                     onToggleFavourite={toggleFavourite}
+                    onQuickAdd={quickAddPlace}
                     onSchedule={openSchedule}
                     onOpenDetails={openDetails}
                     onOpenTrip={() => navigate('trip')}
                     onOpenHotelDialog={openHotelDialog}
                     onCancelPick={cancelPickOnMap}
-                    onPickCoordinate={(lat, lng) => {
-                        void pickCoordinate(lat, lng);
+                    onPickCoordinate={pickCoordinate}
+                    onConfirmPick={() => {
+                        void confirmPick();
                     }}
+                    onChooseAnotherSpot={chooseAnotherSpot}
                 />
             </Suspense>
         );
@@ -458,6 +558,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 tripDates={tripDates}
                 onOpenHotelDialog={openHotelDialog}
                 onPickOnMap={startPickOnMap}
+                onRemoveHotel={removeHotel}
                 onEditTripDates={openTripDatesDialog}
                 onUseFlightDates={applyFlightDatesToTrip}
                 onAddFlight={direction => openFlightDialog(direction)}
@@ -508,6 +609,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 focusSearchRequest={exploreSearchRequest}
                 onFocusSearchHandled={handleExploreSearchHandled}
                 onToggleFavourite={toggleFavourite}
+                onQuickAdd={quickAddPlace}
                 onSchedule={openSchedule}
                 onOpenDetails={openDetails}
                 onOpenTripDatesDialog={openTripDatesDialog}
@@ -575,6 +677,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     exchangeRate={exchangeRate}
                     onClose={closeDetails}
                     onToggleFavourite={toggleFavourite}
+                    onQuickAdd={quickAddPlace}
                     onSchedule={openSchedule}
                     onShowOnMap={showOnMap}
                 />
@@ -626,7 +729,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 />
             ) : null}
 
-            <Toast toast={toast} onDismiss={dismissToast} />
+            <Toast key={toast?.id ?? 'dismissed'} toast={toast} onDismiss={dismissToast} />
         </div>
     );
 }
@@ -651,10 +754,6 @@ export default function App() {
             cancelled = true;
         };
     }, [cityId]);
-
-    useEffect(() => {
-        if (city) document.title = `${city.name} guide · Warsaw Otter`;
-    }, [city]);
 
     if (failed) {
         return (
