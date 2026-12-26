@@ -5,7 +5,6 @@ import {
     CalendarDays,
     CalendarPlus,
     Coins,
-    Crosshair,
     Heart,
     Info,
     MapPin,
@@ -35,6 +34,7 @@ interface MapPageProps {
     filters: ExploreFilters;
     onFiltersChange: (next: ExploreFilters) => void;
     pickMode: boolean;
+    pendingPick: { lat: number; lng: number } | null;
     pinning: boolean;
     initialPlaceId: string | null;
     onToggleFavourite: (placeId: string) => void;
@@ -45,6 +45,8 @@ interface MapPageProps {
     onOpenHotelDialog: () => void;
     onCancelPick: () => void;
     onPickCoordinate: (lat: number, lng: number) => void;
+    onConfirmPick: () => void;
+    onChooseAnotherSpot: () => void;
 }
 
 export function MapPage({
@@ -57,6 +59,7 @@ export function MapPage({
     filters,
     onFiltersChange,
     pickMode,
+    pendingPick,
     pinning,
     initialPlaceId,
     onToggleFavourite,
@@ -67,6 +70,8 @@ export function MapPage({
     onOpenHotelDialog,
     onCancelPick,
     onPickCoordinate,
+    onConfirmPick,
+    onChooseAnotherSpot,
 }: MapPageProps) {
     const city = useCity();
     const places = city.places;
@@ -147,23 +152,6 @@ export function MapPage({
                     details and add stops to your plan without leaving the map.
                 </p>
             </header>
-
-            {pickMode ? (
-                <div className="pick-banner" role="status">
-                    <span className="pick-banner__icon" aria-hidden="true">
-                        <Crosshair size={19} />
-                    </span>
-                    <div className="pick-banner__text">
-                        <strong>Drop your hotel pin</strong>
-                        <span>
-                            Click or tap anywhere on the map. We’ll look up the address and save it as your base.
-                        </span>
-                    </div>
-                    <button type="button" className="btn btn--secondary btn--sm" onClick={onCancelPick}>
-                        Cancel
-                    </button>
-                </div>
-            ) : null}
 
             <div className="filter-bar map-toolbar" role="group" aria-label="Filter map places">
                 <div className="map-toolbar__search">
@@ -252,9 +240,14 @@ export function MapPage({
                     favouriteIds={favourites}
                     hotel={hotel}
                     pickMode={pickMode}
+                    pendingPick={pendingPick}
                     pinning={pinning}
                     onSelect={setSelectedId}
                     onPickCoordinate={onPickCoordinate}
+                    onConfirmPick={onConfirmPick}
+                    onChooseAnotherSpot={onChooseAnotherSpot}
+                    onCancelPick={onCancelPick}
+                    onHotelClick={onOpenHotelDialog}
                 />
 
                 <aside className="map-side" aria-label="Places on the map">
