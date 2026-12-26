@@ -738,9 +738,11 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     await expect(page.locator('.toast')).toContainText('Trip dates set from flights: Mon 4 – Sat 9 Jan 2027');
     await expect(page.locator('.trip-dates-card .base-link-card__title')).toContainText('Mon 4 – Sat 9 Jan 2027');
     await expect(page.locator('.trip-date-card__match')).toHaveText('Matches your flights');
+    await expect(page.locator('.trip-date-actions').getByRole('button', { name: /Use flight dates/ })).toHaveCount(0);
     await expectNoAccessibilityViolations(page, 'Trip with matched flight dates');
 
     await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    await expect(page.locator('.plan-flights-hint')).toHaveCount(0);
     const arrival = page.locator('.day-plan--1 .day-flight--incoming');
     await expect(arrival).toContainText('LO 280');
     await expect(arrival).toContainText('Departs 13:10 · Arrives 16:35');
@@ -757,8 +759,12 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     await datesDialog.getByLabel('Last day').fill('2027-01-05');
     await datesDialog.getByRole('button', { name: 'Save dates' }).click();
     await expect(page.locator('.plan-flights-hint--outside')).toContainText('W6 1235 (Sat 9 Jan 2027)');
+    await expect(page.locator('.plan-flights-hint--outside')).not.toContainText('LO 280');
+    await expect(page.locator('.day-plan--1 .day-flight--incoming')).toBeVisible();
     await expect(page.locator('.day-plan')).toHaveCount(2);
     await expectNoAccessibilityViolations(page, 'Plan with flight outside trip dates');
+    await page.locator('.plan-flights-hint--outside').getByRole('button', { name: 'Review flights' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stay & flights');
 });
 
 test('dialogs: Back closes instead of navigating, focus returns and mobile details keep actions visible', async ({
