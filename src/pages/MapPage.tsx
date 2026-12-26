@@ -21,6 +21,7 @@ import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration, pluralize } from '../lib/format';
 import { distanceFromHotel } from '../lib/itinerary';
+import { prefersReducedMotion } from '../lib/motion';
 import { DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, Place, ScheduleEntry, TripDates } from '../types';
 
@@ -122,8 +123,7 @@ export function MapPage({
         const rect = panel.getBoundingClientRect();
         const offscreen = rect.top < 0 || rect.bottom > window.innerHeight;
         if (!offscreen) return;
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        panel.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
+        panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }, [selectedId]);
 
     const selectedStyle = selectedMeta

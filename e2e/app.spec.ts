@@ -491,7 +491,15 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
     // Four dated day columns appear, with weekday-aware closure warnings.
     await expect(page.locator('.day-plan')).toHaveCount(4);
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 4 Jan');
-    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 7 Jan');
+    await expect(page.locator('.day-plan--1 .day-plan__kicker')).toBeVisible();
+    await expect(page.locator('.day-plan--1 .day-plan__summary')).toBeVisible();
+    // Extra days use a compact date heading without repeating the fallback copy.
+    await expect(page.locator('.day-plan--3 #day-3-heading')).toHaveText('Day 3 · Wed 6 Jan');
+    await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 7 Jan');
+    await expect(page.locator('.day-plan--3 .day-plan__kicker')).toHaveCount(0);
+    await expect(page.locator('.day-plan--3 .day-plan__summary')).toHaveCount(0);
+    await expect(page.locator('.day-plan--3')).not.toContainText('Your day, your way');
+    await expect(page.locator('.day-plan--3 .day-plan__stats')).toContainText('0 stops');
     await expect(page.locator('.day-plan--1 .timeline__card').filter({ hasText: 'Royal Castle' })).toContainText(
         'Closed on Mondays.'
     );
@@ -1148,7 +1156,7 @@ test('flights: overnight arrivals land on the next plan day and trip start', asy
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
     const departure = page.locator('.day-plan--4 .day-flight--outgoing');
     await expect(departure).toContainText('W6 1235');
-    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 4 Feb');
+    await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 4 Feb');
 
     // With only the departure date in range, the overnight flight is outside on its arrival day.
     await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates in Trip' }).click();
@@ -1464,6 +1472,19 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
         'true'
     );
 
+    // The rate info control exposes the conversion details without relying on hover.
+    const rateInfoButton = page.getByRole('button', { name: 'Exchange rate details' });
+    await rateInfoButton.click();
+    await expect(rateInfoButton).toHaveAttribute('aria-expanded', 'true');
+    const ratePopover = page.getByRole('region', { name: 'EUR conversion rate' });
+    await expect(ratePopover).toContainText('€1 = 4.0000 zł · National Bank of Poland, 18 Dec 2026');
+    await expect(ratePopover).not.toContainText('out of date');
+    await expect(page.locator('.currency-info-btn.is-stale')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(ratePopover).toHaveCount(0);
+    await expect(rateInfoButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(rateInfoButton).toBeFocused();
+
     const palaceCard = page
         .locator('.place-card')
         .filter({ has: page.getByRole('heading', { name: /Palace of Culture/ }) });
@@ -1501,6 +1522,129 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
         .getByRole('link', { name: /My plan/ })
         .click();
     await expect(page.locator('.plan-overview')).toContainText('85–274 zł');
+});
+
+test('currency: rate popover warns about a stale rate and works on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('https://api.nbp.pl/**', route => route.abort());
+    await page.route('https://api.frankfurter.dev/**', route => route.abort());
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:exchange-rate',
+            JSON.stringify({
+                plnPerEur: 4.2,
+                date: '2026-12-18',
+                source: 'National Bank of Poland',
+                fetchedAt: '2020-01-01T10:00:00.000Z',
+            })
+        );
+    });
+
+    await page.goto('/');
+    const infoButton = page.getByRole('button', { name: 'Exchange rate details' });
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(infoButton).toHaveClass(/is-stale/);
+
+    await infoButton.focus();
+    await page.keyboard.press('Enter');
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'true');
+    const popover = page.getByRole('region', { name: 'EUR conversion rate' });
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText('€1 = 4.2000 zł · National Bank of Poland, 18 Dec 2026');
+    await expect(popover).toContainText(
+        'This rate may be out of date — it refreshes automatically when euro prices are shown and you’re online.'
+    );
+
+    const box = await popover.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+
+    // Escape closes and returns focus to the trigger.
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+    await expect(infoButton).toBeFocused();
+
+    // Tapping outside also closes it on touch/mobile.
+    await infoButton.click();
+    await expect(popover).toBeVisible();
+    await page.mouse.click(195, 700);
+    await expect(popover).toHaveCount(0);
+    await expect(infoButton).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('navigation: titles reflect tabs and details, and tab changes move focus to main', async ({ page }) => {
+    await page.goto('/#/warsaw/explore');
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    // Initial load must not steal focus.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe('');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    await expect(page).toHaveTitle('Plan · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // An open place detail is reflected in the title and restored on close.
+    await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
+    const detailDialog = page.getByRole('dialog', { name: 'Royal Castle' });
+    await expect(detailDialog).toBeVisible();
+    await expect(page).toHaveTitle('Royal Castle · Warsaw guide · Warsaw Otter');
+    await detailDialog.getByRole('button', { name: 'Close place details' }).click();
+    await expect(detailDialog).toBeHidden();
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'Map', exact: true }).click();
+    await expect(page).toHaveTitle('Map · Warsaw guide · Warsaw Otter');
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+});
+
+test('map: reduced-motion preference keeps selection and fit controls instant', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/warsaw/map');
+    await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
+    await expect(page.locator('.map-list-item')).toHaveCount(40);
+
+    // Sample Leaflet's animated tile transforms across frames to prove the view
+    // lands in one step rather than starting a fly/zoom animation.
+    const clickAndWatchTileTransforms = (querySelector: string, labelText?: string) =>
+        page.evaluate(
+            async ({ selector, text }) => {
+                const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+                const target = text ? candidates.find(element => element.textContent?.includes(text)) : candidates[0];
+                if (!target) throw new Error(`Missing map control: ${selector}${text ? ` (${text})` : ''}`);
+                const signature = () =>
+                    Array.from(document.querySelectorAll<HTMLElement>('.leaflet-tile-container'))
+                        .map(container => container.style.transform)
+                        .join(';');
+                target.click();
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                const settled = signature();
+                await new Promise(resolve => setTimeout(resolve, 150));
+                return { settled, later: signature() };
+            },
+            { selector: querySelector, text: labelText }
+        );
+
+    const selectionMotion = await clickAndWatchTileTransforms('.map-list-item', 'Royal Castle');
+    expect(selectionMotion.later, 'selecting a place should not animate the map').toBe(selectionMotion.settled);
+    await expect(page.locator('.map-selected__title')).toHaveText('Royal Castle');
+    await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
+
+    const fitMotion = await clickAndWatchTileTransforms('button[aria-label="Fit all visible places on the map"]');
+    expect(fitMotion.later, 'fitting places should not animate the map').toBe(fitMotion.settled);
+    await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
+
+    const resetMotion = await clickAndWatchTileTransforms(
+        'button[aria-label="Reset map view to show all places and clear selection"]'
+    );
+    expect(resetMotion.later, 'resetting the map should not animate the map').toBe(resetMotion.settled);
+    await expect(page.locator('.map-selected')).toHaveCount(0);
 });
 
 test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be planned', async ({ page }) => {
@@ -1597,6 +1741,11 @@ test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', asyn
     await page.goto('/');
     await page.waitForTimeout(700);
     await audit('Explore');
+
+    await page.getByRole('button', { name: 'Exchange rate details' }).click();
+    await expect(page.getByRole('region', { name: 'EUR conversion rate' })).toBeVisible();
+    await audit('Currency popover');
+    await page.keyboard.press('Escape');
 
     await page.goto('/#/warsaw/trip');
     await page.waitForTimeout(500);
@@ -1790,6 +1939,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 
     for (const selector of [
         '.currency-toggle__option',
+        '.currency-info-btn',
         '.chip',
         '.place-card .heart-btn',
         '.mobile-nav__link',
@@ -1839,7 +1989,13 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     const desktopSizes = await page.evaluate(() => {
-        const selectors = ['.currency-toggle__option', '.chip', '.place-card .heart-btn', '.footer-link'];
+        const selectors = [
+            '.currency-toggle__option',
+            '.currency-info-btn',
+            '.chip',
+            '.place-card .heart-btn',
+            '.footer-link',
+        ];
         return selectors.map(selector => {
             const element = document.querySelector(selector);
             return { selector, height: element?.getBoundingClientRect().height ?? 0 };
@@ -1858,7 +2014,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 });
 
 test('responsive: offline header fits at narrow widths', async ({ browser }) => {
-    for (const width of [320, 421, 440, 460, 461, 480]) {
+    for (const width of [320, 421, 440, 460, 480, 500, 520, 521]) {
         const context = await browser.newContext({ viewport: { width, height: 800 } });
         const page = await context.newPage();
         await page.goto('/', { waitUntil: 'networkidle' });
