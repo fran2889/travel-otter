@@ -362,7 +362,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
             nextHotel: Hotel,
             options?: {
                 toastText?: string;
-                toastAction?: ToastMessage['action'];
+                toastAction?: ToastAction;
             }
         ) => {
             setHotel(nextHotel);
@@ -547,7 +547,6 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                         void confirmPick();
                     }}
                     onChooseAnotherSpot={chooseAnotherSpot}
-                    onOpenHotelDialog={openHotelDialog}
                 />
             </Suspense>
         );

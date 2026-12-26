@@ -47,7 +47,6 @@ interface MapPageProps {
     onPickCoordinate: (lat: number, lng: number) => void;
     onConfirmPick: () => void;
     onChooseAnotherSpot: () => void;
-    onOpenHotelDialog: () => void;
 }
 
 export function MapPage({
@@ -73,7 +72,6 @@ export function MapPage({
     onPickCoordinate,
     onConfirmPick,
     onChooseAnotherSpot,
-    onOpenHotelDialog,
 }: MapPageProps) {
     const city = useCity();
     const places = city.places;
