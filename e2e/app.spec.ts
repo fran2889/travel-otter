@@ -228,6 +228,18 @@ test('quick add: one-tap add, Undo/Edit toast and choose day dialog', async ({ p
         barbican.getByRole('button', { name: /Edit schedule for Barbican & City Walls — Day 1 at 19:30/ })
     ).toBeVisible();
     await expect(barbican.getByRole('button', { name: /Choose day and time/ })).toHaveCount(0);
+
+    // Place details offer the same one-tap add, close the dialog, and allow Undo.
+    await card(page, 'Wilanów Palace & Gardens').locator('.place-card__title-btn').click();
+    const detailDialog = page.getByRole('dialog', { name: 'Wilanów Palace & Gardens' });
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' }).click();
+    await expect(detailDialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Added Wilanów Palace & Gardens to');
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    expect(await readStorage<Array<{ placeId: string }>>(page, STORAGE.schedule)).not.toContainEqual(
+        expect.objectContaining({ placeId: 'wilanow-palace' })
+    );
 });
 
 test('explore & map: shared filters and search carry across tabs', async ({ page }) => {
@@ -1319,6 +1331,15 @@ test('map: clusters, list selection, details, scheduling and empty filter state'
     await expect(page.locator('.map-selected__title')).toHaveText('Fotoplastikon Warszawski');
     await page.locator('.map-selected').getByRole('button', { name: 'Back to all places' }).click();
     await expect(page.locator('.map-list-item')).toHaveCount(40);
+
+    // Selected places can be quick-added from the map, then undone.
+    await page.locator('.map-list-item').filter({ hasText: 'Wilanów Palace & Gardens' }).click();
+    const mapSelected = page.locator('.map-selected');
+    await mapSelected.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' }).click();
+    await expect(page.locator('.toast')).toContainText('Added Wilanów Palace & Gardens to');
+    await expect(mapSelected.getByRole('button', { name: 'Edit plan' })).toBeVisible();
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(mapSelected.getByRole('button', { name: 'Add Wilanów Palace & Gardens to your plan' })).toBeVisible();
 });
 
 test('footer: Sources & verification jumps to the sources section', async ({ page }) => {
