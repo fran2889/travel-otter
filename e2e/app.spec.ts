@@ -32,6 +32,16 @@ async function fulfillJson(route: Route, payload: unknown, status = 200) {
     });
 }
 
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
+
+async function expectNoAccessibilityViolations(page: Page, label: string) {
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const summary = results.violations.map(
+        violation => `${violation.id} (${violation.nodes.length}): ${violation.nodes[0]?.target.join(' ')}`
+    );
+    expect(summary, label).toEqual([]);
+}
+
 async function emitInstallPrompt(page: Page) {
     await page.evaluate(() => {
         const installWindow = window as Window & { __installPromptCalls?: number };
@@ -689,6 +699,133 @@ test('trip: add, validate, edit, persist and remove incoming and outgoing flight
     expect(await readStorage<unknown[]>(page, STORAGE.flights)).toHaveLength(1);
 });
 
+test('flights: suggest trip dates and show arrivals/departures on matching plan days', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:warsaw:flights',
+            JSON.stringify([
+                {
+                    id: 'flight-in',
+                    direction: 'incoming',
+                    flightNumber: 'LO 280',
+                    airport: 'WAW',
+                    city: 'London Heathrow Airport (LHR)',
+                    date: '2027-01-04',
+                    departureTime: '13:10',
+                    arrivalTime: '16:35',
+                },
+                {
+                    id: 'flight-out',
+                    direction: 'outgoing',
+                    flightNumber: 'W6 1235',
+                    airport: 'WMI',
+                    city: 'Gdańsk Lech Wałęsa Airport (GDN)',
+                    date: '2027-01-09',
+                    departureTime: '18:20',
+                },
+            ])
+        );
+    });
+
+    await page.goto('/#/warsaw/plan');
+    await expect(page.locator('.plan-flights-hint')).toContainText('You have 2 saved flights');
+    await expectNoAccessibilityViolations(page, 'Plan with saved flights hint');
+
+    await page.goto('/#/warsaw/trip');
+    await expect(page.locator('.flight-card')).toHaveCount(2);
+    await expectNoAccessibilityViolations(page, 'Trip with flight date suggestion');
+    await page.getByRole('button', { name: /Use flight dates/ }).click();
+    await expect(page.locator('.toast')).toContainText('Trip dates set from flights: Mon 4 – Sat 9 Jan 2027');
+    await expect(page.locator('.trip-dates-card .base-link-card__title')).toContainText('Mon 4 – Sat 9 Jan 2027');
+    await expect(page.locator('.trip-date-card__match')).toHaveText('Matches your flights');
+    await expect(page.locator('.trip-date-actions').getByRole('button', { name: /Use flight dates/ })).toHaveCount(0);
+    await expectNoAccessibilityViolations(page, 'Trip with matched flight dates');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    await expect(page.locator('.plan-flights-hint')).toHaveCount(0);
+    const arrival = page.locator('.day-plan--1 .day-flight--incoming');
+    await expect(arrival).toContainText('LO 280');
+    await expect(arrival).toContainText('Departs 13:10 · Arrives 16:35');
+    await expect(arrival).toContainText('London Heathrow Airport (LHR) → Warsaw Chopin Airport');
+    const departure = page.locator('.day-plan--6 .day-flight--outgoing');
+    await expect(departure).toContainText('W6 1235');
+    await expect(departure).toContainText('Departs 18:20');
+    await expect(departure).toContainText('Warsaw Modlin Airport → Gdańsk Lech Wałęsa Airport (GDN)');
+    await expectNoAccessibilityViolations(page, 'Plan with flight callouts');
+
+    // Shortening the trip flags the now-outside flight instead of silently hiding it.
+    await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates' }).click();
+    const datesDialog = page.getByRole('dialog', { name: 'Trip dates' });
+    await datesDialog.getByLabel('Last day').fill('2027-01-05');
+    await datesDialog.getByRole('button', { name: 'Save dates' }).click();
+    await expect(page.locator('.plan-flights-hint--outside')).toContainText('W6 1235 (Sat 9 Jan 2027)');
+    await expect(page.locator('.plan-flights-hint--outside')).not.toContainText('LO 280');
+    await expect(page.locator('.day-plan--1 .day-flight--incoming')).toBeVisible();
+    await expect(page.locator('.day-plan')).toHaveCount(2);
+    await expectNoAccessibilityViolations(page, 'Plan with flight outside trip dates');
+    await page.locator('.plan-flights-hint--outside').getByRole('button', { name: 'Review flights' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stay & flights');
+});
+
+test('flights: overnight arrivals land on the next plan day and trip start', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:warsaw:flights',
+            JSON.stringify([
+                {
+                    id: 'flight-overnight',
+                    direction: 'incoming',
+                    flightNumber: 'LO 281',
+                    airport: 'WAW',
+                    city: 'London Heathrow Airport (LHR)',
+                    date: '2027-01-31',
+                    departureTime: '22:40',
+                    arrivalTime: '05:55',
+                },
+                {
+                    id: 'flight-out',
+                    direction: 'outgoing',
+                    flightNumber: 'W6 1235',
+                    airport: 'WMI',
+                    city: 'Gdańsk Lech Wałęsa Airport (GDN)',
+                    date: '2027-02-04',
+                    departureTime: '18:20',
+                },
+            ])
+        );
+    });
+
+    await page.goto('/#/warsaw/trip');
+    await expect(page.locator('.flight-card')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Use flight dates/ })).toHaveAttribute(
+        'aria-label',
+        'Use flight dates: Mon 1 – Thu 4 Feb 2027'
+    );
+    await page.getByRole('button', { name: /Use flight dates/ }).click();
+    await expect(page.locator('.toast')).toContainText('Trip dates set from flights: Mon 1 – Thu 4 Feb 2027');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    const arrival = page.locator('.day-plan--1 .day-flight--incoming');
+    await expect(arrival).toContainText('LO 281');
+    await expect(arrival).toContainText('Departs 22:40 · Arrives 05:55');
+    await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
+    const departure = page.locator('.day-plan--4 .day-flight--outgoing');
+    await expect(departure).toContainText('W6 1235');
+    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 4 Feb');
+
+    // With only the departure date in range, the overnight flight is outside on its arrival day.
+    await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates' }).click();
+    const datesDialog = page.getByRole('dialog', { name: 'Trip dates' });
+    await datesDialog.getByLabel('First day').fill('2027-01-31');
+    await datesDialog.getByLabel('Last day').fill('2027-01-31');
+    await datesDialog.getByRole('button', { name: 'Save dates' }).click();
+    const outside = page.locator('.plan-flights-hint--outside');
+    await expect(outside).toContainText('2 flights are outside your trip dates');
+    await expect(outside).toContainText('LO 281 (Mon 1 Feb 2027)');
+    await expect(outside).toContainText('W6 1235 (Thu 4 Feb 2027)');
+    await expect(page.locator('.day-plan--1 .day-flight')).toHaveCount(0);
+});
+
 test('dialogs: Back closes instead of navigating, focus returns and mobile details keep actions visible', async ({
     page,
 }) => {
@@ -1102,14 +1239,7 @@ test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be pl
 
 test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', async ({ page }) => {
     test.setTimeout(90_000);
-    const tags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
-    const audit = async (label: string) => {
-        const results = await new AxeBuilder({ page }).withTags(tags).analyze();
-        const summary = results.violations.map(
-            violation => `${violation.id} (${violation.nodes.length}): ${violation.nodes[0]?.target.join(' ')}`
-        );
-        expect(summary, label).toEqual([]);
-    };
+    const audit = (label: string) => expectNoAccessibilityViolations(page, label);
 
     await page.goto('/');
     await page.waitForTimeout(700);

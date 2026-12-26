@@ -7,9 +7,11 @@ import {
     formatFlightRoute,
     formatFlightTimes,
     getAirport,
+    getFlightPlanDate,
     isValidFlightDate,
     sanitizeFlights,
     sortFlights,
+    suggestTripDatesFromFlights,
 } from './flights';
 
 const incoming: Flight = {
@@ -61,6 +63,75 @@ describe('flight dates & formatting', () => {
         expect(formatFlightTimes(incoming)).toBe('Departs 13:10 · Arrives 16:35');
         expect(formatFlightTimes(outgoing)).toBe('Departs 18:20');
     });
+
+    it('places incoming flights on their arrival day and rolls overnight arrivals forward', () => {
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-01-06',
+                departureTime: '23:10',
+                arrivalTime: '05:35',
+            })
+        ).toBe('2027-01-07');
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-01-06',
+                departureTime: '13:10',
+                arrivalTime: '16:35',
+            })
+        ).toBe('2027-01-06');
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-01-06',
+                departureTime: '13:10',
+                arrivalTime: '13:10',
+            })
+        ).toBe('2027-01-06');
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-01-06',
+                departureTime: '23:10',
+                arrivalTime: undefined,
+            })
+        ).toBe('2027-01-06');
+        // Month, year and leap-day rollovers use UTC-safe date arithmetic.
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-01-31',
+                departureTime: '22:40',
+                arrivalTime: '05:55',
+            })
+        ).toBe('2027-02-01');
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2027-12-31',
+                departureTime: '22:40',
+                arrivalTime: '05:55',
+            })
+        ).toBe('2028-01-01');
+        expect(
+            getFlightPlanDate({
+                ...incoming,
+                date: '2028-02-28',
+                departureTime: '22:40',
+                arrivalTime: '05:55',
+            })
+        ).toBe('2028-02-29');
+        // Outgoing flights stay on their departure date even with an overnight arrival time.
+        expect(
+            getFlightPlanDate({
+                ...outgoing,
+                date: '2027-01-31',
+                departureTime: '22:40',
+                arrivalTime: '05:55',
+            })
+        ).toBe('2027-01-31');
+    });
 });
 
 describe('flight storage helpers', () => {
@@ -68,6 +139,75 @@ describe('flight storage helpers', () => {
         const later = { ...outgoing, id: 'later', date: '2027-01-10' };
         const earlier = { ...incoming, id: 'earlier', date: '2027-01-04' };
         expect(sortFlights([later, outgoing, earlier]).map(flight => flight.id)).toEqual(['earlier', 'out-1', 'later']);
+    });
+
+    it('suggests trip dates from earliest arrival to latest departure', () => {
+        expect(suggestTripDatesFromFlights([])).toBeNull();
+        expect(suggestTripDatesFromFlights([incoming])).toEqual({
+            startDate: '2027-01-06',
+            endDate: '2027-01-06',
+        });
+        expect(suggestTripDatesFromFlights([outgoing])).toEqual({
+            startDate: '2027-01-09',
+            endDate: '2027-01-09',
+        });
+        expect(suggestTripDatesFromFlights([incoming, outgoing])).toEqual({
+            startDate: '2027-01-06',
+            endDate: '2027-01-09',
+        });
+        expect(suggestTripDatesFromFlights([incoming, { ...outgoing, id: 'bad', date: 'not-a-date' }])).toEqual({
+            startDate: '2027-01-06',
+            endDate: '2027-01-06',
+        });
+        // Invalid ranges (departure before arrival or over 31 days) are not suggested.
+        expect(suggestTripDatesFromFlights([{ ...incoming, date: '2027-01-10' }, outgoing])).toBeNull();
+        expect(
+            suggestTripDatesFromFlights([
+                { ...incoming, id: 'early', date: '2027-01-01' },
+                { ...outgoing, id: 'late', date: '2027-03-01' },
+            ])
+        ).toBeNull();
+    });
+
+    it('picks the earliest arrival and latest departure among multiple flights', () => {
+        const earlyIncoming = { ...incoming, id: 'in-early', date: '2027-01-02' };
+        const lateIncoming = { ...incoming, id: 'in-late', date: '2027-01-08' };
+        const earlyOutgoing = { ...outgoing, id: 'out-early', date: '2027-01-05' };
+        const lateOutgoing = { ...outgoing, id: 'out-late', date: '2027-01-12' };
+
+        expect(suggestTripDatesFromFlights([lateIncoming, earlyOutgoing, earlyIncoming, lateOutgoing])).toEqual({
+            startDate: '2027-01-02',
+            endDate: '2027-01-12',
+        });
+        expect(suggestTripDatesFromFlights([lateIncoming, earlyIncoming])).toEqual({
+            startDate: '2027-01-02',
+            endDate: '2027-01-08',
+        });
+        expect(suggestTripDatesFromFlights([lateOutgoing, earlyOutgoing])).toEqual({
+            startDate: '2027-01-05',
+            endDate: '2027-01-12',
+        });
+    });
+
+    it('uses the overnight arrival day when suggesting trip dates', () => {
+        const overnightIncoming = {
+            ...incoming,
+            id: 'in-overnight',
+            date: '2027-01-31',
+            departureTime: '22:40',
+            arrivalTime: '05:55',
+        };
+        const outgoingAfter = { ...outgoing, id: 'out-after', date: '2027-02-04' };
+
+        expect(suggestTripDatesFromFlights([overnightIncoming])).toEqual({
+            startDate: '2027-02-01',
+            endDate: '2027-02-01',
+        });
+        expect(suggestTripDatesFromFlights([overnightIncoming, outgoingAfter])).toEqual({
+            startDate: '2027-02-01',
+            endDate: '2027-02-04',
+        });
+        expect(suggestTripDatesFromFlights([overnightIncoming, { ...outgoing, date: '2027-01-31' }])).toBeNull();
     });
 
     it('keeps valid flights, trims fields and drops junk or duplicates', () => {
