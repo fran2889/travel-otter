@@ -2040,11 +2040,6 @@ ol {
   margin-left: auto;
 }
 
-.map-shell--picking .map-tile-note {
-  top: 12px;
-  bottom: auto;
-}
-
 .map-loading {
   position: absolute;
   inset: 0;
