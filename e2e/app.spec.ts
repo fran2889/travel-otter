@@ -867,6 +867,62 @@ test('trip: hotel search combobox keyboard navigation, retry and quick searches'
     await expect(reopen.locator('.hotel-error')).toContainText('Couldn’t reach the address lookup');
 });
 
+test('trip: hotel search clears stale results and cancels in-flight lookups when editing', async ({ page }) => {
+    await mockNominatim(page);
+    let releaseSlowSearch: (() => void) | undefined;
+    const slowSearchGate = new Promise<void>(resolve => {
+        releaseSlowSearch = resolve;
+    });
+    let slowRouteSettled: (() => void) | undefined;
+    const slowRouteDone = new Promise<void>(resolve => {
+        slowRouteSettled = resolve;
+    });
+    await page.route('https://nominatim.openstreetmap.org/**', async route => {
+        const url = new URL(route.request().url());
+        if (url.pathname.includes('/search') && url.searchParams.get('q') === 'Slow Hotel') {
+            await slowSearchGate;
+            try {
+                await route.fallback();
+            } catch {
+                // The request was aborted while the lookup was in flight.
+            } finally {
+                slowRouteSettled?.();
+            }
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.goto('/#/warsaw/trip');
+    await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Add hotel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pin your hotel' });
+    const search = dialog.getByRole('combobox', { name: 'Hotel name or address' });
+    const listbox = dialog.getByRole('listbox', { name: 'Search results' });
+
+    await search.fill('Hotel');
+    await search.press('Enter');
+    await expect(listbox.getByRole('option')).toHaveCount(2);
+
+    // Editing the query closes and clears previous results instead of reopening them.
+    await search.fill('Museum');
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await search.press('ArrowDown');
+    await expect(listbox).toHaveCount(0);
+
+    // Editing while a lookup is pending cancels it and clears the searching state.
+    await search.fill('Slow Hotel');
+    await search.press('Enter');
+    await expect(dialog.locator('.hotel-status')).toContainText('Searching Warsaw');
+    await search.fill('Museum');
+    await expect(dialog.locator('.hotel-status')).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    releaseSlowSearch?.();
+    await slowRouteDone;
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('trip: hotel marker opens management, rename keeps pin, remove with undo', async ({ page }) => {
     await page.addInitScript(() => {
         window.localStorage.setItem(

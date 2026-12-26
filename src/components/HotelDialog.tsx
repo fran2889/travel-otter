@@ -71,8 +71,10 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
     }, [hotel, open]);
 
     const runSearch = async (rawQuery: string) => {
+        abortRef.current?.abort();
         const trimmed = rawQuery.trim();
         if (trimmed.length < 2) {
+            setSearching(false);
             setResults([]);
             setSearched(false);
             setCanRetry(false);
@@ -82,7 +84,6 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
             return;
         }
 
-        abortRef.current?.abort();
         const controller = new AbortController();
         abortRef.current = controller;
         setSearching(true);
@@ -91,6 +92,7 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
         setCanRetry(false);
         setListOpen(false);
         setActiveSuggestion(-1);
+        setResults([]);
 
         try {
             const found = await searchCity(trimmed, city.map.bounds, controller.signal);
@@ -123,7 +125,10 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
     };
 
     const handleQueryChange = (value: string) => {
+        abortRef.current?.abort();
         setQuery(value);
+        setResults([]);
+        setSearching(false);
         setSearched(false);
         setSearchError(null);
         setCanRetry(false);
