@@ -1156,7 +1156,7 @@ test('flights: overnight arrivals land on the next plan day and trip start', asy
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
     const departure = page.locator('.day-plan--4 .day-flight--outgoing');
     await expect(departure).toContainText('W6 1235');
-    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 4 Feb');
+    await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 4 Feb');
 
     // With only the departure date in range, the overnight flight is outside on its arrival day.
     await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates in Trip' }).click();
