@@ -845,6 +845,15 @@ test('trip: hotel search combobox keyboard navigation, retry and quick searches'
     await search.press('ArrowDown');
     await expect(dialog.getByRole('listbox', { name: 'Search results' })).toBeVisible();
     await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
+
+    // Leaving the combobox closes the results list.
+    await dialog.locator('.modal__lede').click();
+    await expect(listbox).toHaveCount(0);
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await search.click();
+    await search.press('ArrowDown');
+    await expect(dialog.getByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await expect(search).toHaveAttribute('aria-activedescendant', 'hotel-result-0');
     await search.press('Enter');
     await expect(dialog).toBeHidden();
     await expect(page.locator('.toast')).toContainText('Hotel pinned: Hotel Bristol');

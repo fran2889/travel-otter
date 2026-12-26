@@ -342,6 +342,7 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                             role="combobox"
                             value={query}
                             onChange={event => handleQueryChange(event.target.value)}
+                            onBlur={() => setListOpen(false)}
                             onKeyDown={handleSearchKeyDown}
                             placeholder={city.copy.hotelSearchPlaceholder}
                             autoComplete="off"
