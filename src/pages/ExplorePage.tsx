@@ -24,6 +24,7 @@ import { usePersistentState } from '../hooks/usePersistentState';
 import { CATEGORY_LIST } from '../lib/categories';
 import { pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
+import { prefersReducedMotion } from '../lib/motion';
 import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import { cityStorageKeys } from '../lib/storage';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
@@ -52,8 +53,7 @@ interface ExplorePageProps {
 function showShortlist(focusSearch = false) {
     const target = document.querySelector('.explore-page .filter-bar');
     if (!target) return;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     if (focusSearch) {
         document.getElementById('place-search')?.focus({ preventScroll: true });
     }
