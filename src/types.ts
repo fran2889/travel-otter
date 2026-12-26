@@ -151,7 +151,7 @@ export interface ToastMessage {
     actions?: ToastAction[];
     /** Keep the toast visible until the user acts or dismisses it. */
     persistent?: boolean;
-    /** Optional auto-dismiss override in milliseconds. */
+    /** Optional override for auto-dismiss timing in milliseconds. */
     durationMs?: number;
 }
 

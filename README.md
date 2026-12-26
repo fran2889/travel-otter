@@ -24,18 +24,20 @@ dates, and the practical bits that make a stay easy.
   date visible on the timeline.
 - **Favourites** — save any place with the heart button, review them with the
   Favourites filter, and keep them across visits.
-- **Trip dates & plan** — set a first and last day in Trip (or from the Plan
-  page) and every date in between becomes a schedulable day. The curated 12-stop
-  starter itinerary maps onto the first two dates: Day 1 covers the Old Town, a
-  vegetarian milk-bar lunch, Royal Castle, POLIN and the Vistula; Day 2 covers
-  Kanonia, Saxon Garden, the Palace of Culture terrace, Blikle, Łazienki,
-  Fotoplastikon and the Neon Museum. Add any place to any trip date, pick a
-  start time, and get warnings for overlaps, weekday closures, free-entry days
-  and fixed-date events. Shortening the trip never deletes stops — anything
-  outside the range stays in an “Outside your trip dates” tray. Extra curated
-  ideas for Day 3+ include Wilanów, the Rising Museum, Copernicus, Museum of
-  Warsaw, the BUW rooftop, Praga and Highline. Every stop can be moved, removed
-  (with Undo) or reset back to the curated starter plan.
+- **Trip dates & plan** — set a first and last day in the Trip tab or from the
+  shared Trip dates dialog opened by Explore’s state-aware CTA and setup
+  checklist actions; every date in between becomes a schedulable day. The Plan
+  tab shows those dates read-only and links back to Trip to change them. The
+  curated 12-stop starter itinerary maps onto the first two dates: Day 1 covers
+  the Old Town, a vegetarian milk-bar lunch, Royal Castle, POLIN and the
+  Vistula; Day 2 covers Kanonia, Saxon Garden, the Palace of Culture terrace,
+  Blikle, Łazienki, Fotoplastikon and the Neon Museum. Add any place to any trip
+  date, pick a start time, and get warnings for overlaps, weekday closures,
+  free-entry days and fixed-date events. Shortening the trip never deletes stops
+  — anything outside the range stays in an “Outside your trip dates” tray. Extra
+  curated ideas for Day 3+ include Wilanów, the Rising Museum, Copernicus,
+  Museum of Warsaw, the BUW rooftop, Praga and Highline. Every stop can be
+  moved, removed (with Undo) or reset back to the curated starter plan.
 - **Spend & walking estimates** — the plan totals food and entry costs (with
   free-day picks flagged), counts no-ticket stops, estimates walking distance
   and flags longer hops for transit.
@@ -45,6 +47,10 @@ dates, and the practical bits that make a stay easy.
   rate refreshes at most once per day from a keyless public API (see
   [Currency conversion](#currency-conversion)) and keeps working offline from
   the last stored rate.
+- **Guided first run** — the Explore hero adapts to what is still missing,
+  prompting for trip dates, then a hotel, then opening your plan. A dismissible
+  “Set up your trip” checklist tracks dates, hotel and flights with direct
+  actions and hides itself once everything is complete.
 - **Trip tab — dates, hotel & flights** — trip dates, hotel and flight
   management live together in their own tab. Pin a hotel by searching for a
   Warsaw address, using your current location or dropping a pin on the map; see
@@ -61,15 +67,17 @@ dates, and the practical bits that make a stay easy.
   kB gzip**, still precached for offline use — negligible vs. the main bundle.
 - **Interactive map** — OpenStreetMap tiles, custom category pins, marker
   clustering for the dense Old Town, a hotel pin with a permanent label,
-  filters, a synced place list and quick add-to-plan/details actions. Hotel
-  management lives in the Trip tab; the map and plan link back to it.
+  Polish-friendly search, filters, a synced place list, quick
+  add-to-plan/details actions and a “Pin your hotel” card when no base is set.
+  The map and plan link back to the Trip tab for hotel changes.
 - **Essentials** — getting around (walking, trams, buses, metro, tickets,
   Veturilo bikes, taxis), Chopin and Modlin airport arrivals, ticket prices, a
   free-day cheat sheet, closure traps, money, Sundays and holidays, alcohol
   rules, safety, plug/water info, Polish phrases and linked sources.
 - **Installable PWA** — app manifest, icons, install screenshots, precached app
-  shell/fonts/icons and runtime-cached map tiles. The guide, favourites, hotel,
-  flights and plan all work offline after the first visit.
+  shell/fonts/icons and runtime-cached map tiles. A dismissible footer card
+  opens the native install prompt or shows the iOS Share hint; the guide,
+  favourites, hotel, flights and plan all work offline after the first visit.
 
 ## Tech stack
 
@@ -268,8 +276,9 @@ manual bump workflow.
   days / 7 days). Bump their cache names only if the response shape changes.
 - **Local data**: city-scoped `localStorage` keys use
   `warsaw-otter:v1:<cityId>:*` (favourites, plan, hotel, flights, trip dates);
-  shared currency preferences stay under `warsaw-otter:v1:*`. Keys are
-  validated/sanitised on read. A breaking schema change needs a new namespace.
+  shared preferences (currency and install dismissal) stay under
+  `warsaw-otter:v1:*`. Keys are validated/sanitised on read. A breaking schema
+  change needs a new namespace.
 - **Old clients**: open tabs keep their precached chunks until the user clicks
   **Reload** in the update toast, so a release never breaks a session that is
   already running. A rollback deploys an older tag, which the browser then
@@ -287,13 +296,17 @@ manual bump workflow.
   tiles are cached at runtime (`CacheFirst`, max 400 tiles, 30 days) as you
   browse. The daily exchange-rate response is cached at runtime (`NetworkFirst`,
   7-day fallback) on top of the rate persisted in `localStorage`.
+- The footer install card captures `beforeinstallprompt` and opens the native
+  install prompt, or shows an Add to Home Screen hint on iOS. Dismissing it
+  persists `warsaw-otter:v1:install-dismissed`, and standalone launches hide the
+  card.
 - Offline, the guide, favourites, plan, hotel and previously viewed map area
   remain available. Searching for a new hotel address and loading never-viewed
   map tiles need a connection; the UI explains this instead of failing silently.
 - User data lives in `localStorage` under city-scoped
-  `warsaw-otter:v1:<cityId>:*` keys (plus shared currency keys under
-  `warsaw-otter:v1:*`). Nothing is sent to a server. Clearing site data resets
-  the guide.
+  `warsaw-otter:v1:<cityId>:*` keys (plus shared preference keys such as
+  currency and install dismissal under `warsaw-otter:v1:*`). Nothing is sent to
+  a server. Clearing site data resets the guide.
 - The manifest uses `display: standalone`, `start_url`/`scope` set to the deploy
   base, and hash-based routing (`#/<cityId>/<tab>`, e.g. `#/warsaw/explore`,
   `#/warsaw/plan`), so deep links and offline reloads work on any static host
@@ -537,11 +550,14 @@ views build their navigation link for the current platform in `src/lib/maps.ts`
 To add another city, create `src/cities/<cityId>/index.ts` exporting a pack
 built with `defineCity(...)`, then add its metadata and lazy `load` function to
 `CITY_REGISTRY` in `src/cities/registry.ts`. The registry metadata powers the
-header picker; the pack is loaded on selection in its own chunk. State is keyed
-by city id automatically (`src/lib/storage.ts`), and routes use
-`#/<cityId>/<tab>`. `src/cities/cities.test.ts` validates every registered pack
-(unique place ids, schedule references, coordinates inside map bounds and
-non-empty essentials).
+header picker, which appears once more than one city is registered; the pack is
+loaded on selection in its own chunk. State is keyed by city id automatically
+(`src/lib/storage.ts`), and routes use `#/<cityId>/<tab>`. On very narrow
+screens (≤359 px) the header hides the city picker to leave room for the 44 px
+currency controls and offline status chip; switching cities at that width
+requires navigating directly to a `#/<cityId>/...` route.
+`src/cities/cities.test.ts` validates every registered pack (unique place ids,
+schedule references, coordinates inside map bounds and non-empty essentials).
 
 Stored favourites, plan entries and the hotel are sanitised on read
 (`sanitizeFavourites`, `sanitizeSchedule`, `sanitizeHotel`), so stale or

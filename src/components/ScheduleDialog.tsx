@@ -1,10 +1,10 @@
-import { AlertTriangle, CalendarCheck, CalendarDays, Clock, MapPin, Trash2, X } from 'lucide-react';
-import { type CSSProperties, type FormEvent, useState } from 'react';
+import { AlertTriangle, CalendarCheck, CalendarDays, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { CATEGORY_META } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
-import { formatDayDate, getDayDate, getDayIds } from '../lib/dates';
+import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/dates';
 import { type DateAdviceStatus, getPlaceDateStatus } from '../lib/dateStatus';
 import { formatDuration } from '../lib/format';
 import {
@@ -72,6 +72,9 @@ export function ScheduleDialog({
     });
     const defaultDay = existingEntry?.day ?? suggested.day;
     const [day, setDay] = useState<DayId>(defaultDay);
+    const [extraDays, setExtraDays] = useState<DayId[]>([]);
+    const [daysScrollable, setDaysScrollable] = useState(false);
+    const daysRef = useRef<HTMLDivElement>(null);
     const [time, setTime] = useState<string>(existingEntry?.time ?? suggested.time);
 
     const meta = CATEGORY_META[place.category];
@@ -96,10 +99,24 @@ export function ScheduleDialog({
 
     const counts = countEntriesByDay(allEntries);
     const baseDays = getDayIds(tripDates, allEntries, city.defaultDayCount);
+    const combinedDays = Array.from(new Set([...baseDays, ...extraDays])).sort((a, b) => a - b);
     const dayOptions =
-        existingEntry && !baseDays.includes(existingEntry.day)
-            ? [...baseDays, existingEntry.day].sort((a, b) => a - b)
-            : baseDays;
+        existingEntry && !combinedDays.includes(existingEntry.day)
+            ? [...combinedDays, existingEntry.day].sort((a, b) => a - b)
+            : combinedDays;
+    const nextDayToAdd = Math.max(...dayOptions, city.defaultDayCount) + 1;
+    const canAddAnotherDay = !tripDates && nextDayToAdd <= MAX_TRIP_DAYS;
+
+    useEffect(() => {
+        const picker = daysRef.current;
+        if (!picker) return undefined;
+        const update = () => setDaysScrollable(picker.scrollHeight > picker.clientHeight + 1);
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(picker);
+        return () => observer.disconnect();
+    }, [dayOptions.length]);
+
     const selectedDate = getDayDate(tripDates, day);
     const selectedAdvice = getPlaceDateStatus(place, selectedDate);
     const selectedOutOfRange = Boolean(tripDates && selectedDate === null);
@@ -125,6 +142,12 @@ export function ScheduleDialog({
     const handleDayChange = (nextDay: DayId) => {
         setDay(nextDay);
         setTime(place.suggestedTime ?? getSuggestedTime(allEntries, nextDay, placesById, existingEntry?.id));
+    };
+
+    const addAnotherDay = () => {
+        if (!canAddAnotherDay) return;
+        setExtraDays(days => [...days, nextDayToAdd]);
+        handleDayChange(nextDayToAdd);
     };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -176,7 +199,7 @@ export function ScheduleDialog({
             <form onSubmit={handleSubmit} noValidate>
                 <fieldset className="field-group">
                     <legend className="field-label">{tripDates ? 'Which date?' : 'Which day?'}</legend>
-                    <div className="segmented segmented--days">
+                    <div ref={daysRef} className="segmented segmented--days">
                         {dayOptions.map(option => {
                             const optionDate = getDayDate(tripDates, option);
                             const count = counts[option] ?? 0;
@@ -214,6 +237,15 @@ export function ScheduleDialog({
                             );
                         })}
                     </div>
+                    {daysScrollable ? (
+                        <p className="form-hint segmented-days-hint">Scroll to see all {dayOptions.length} days.</p>
+                    ) : null}
+                    {canAddAnotherDay ? (
+                        <button type="button" className="btn btn--ghost btn--sm add-day-btn" onClick={addAnotherDay}>
+                            <Plus size={15} aria-hidden="true" />
+                            Add another day (Day {nextDayToAdd})
+                        </button>
+                    ) : null}
                 </fieldset>
 
                 <section className="schedule-day-stops" aria-labelledby="schedule-day-stops-title">
@@ -238,6 +270,22 @@ export function ScheduleDialog({
                         </ul>
                     )}
                 </section>
+
+                {place.eventDate && !tripDates ? (
+                    <div className="date-advice date-advice--warning event-date-note" role="status">
+                        <AlertTriangle size={18} aria-hidden="true" />
+                        <div>
+                            <p>
+                                <strong>This event has a fixed calendar date.</strong>
+                            </p>
+                            <p>
+                                {place.eventDate} can’t be matched to a trip day until you set your dates. The day above
+                                is only a provisional choice — the stop stays on the day number you pick and won’t move
+                                automatically when you set trip dates.
+                            </p>
+                        </div>
+                    </div>
+                ) : null}
 
                 <div className="field-group">
                     <label htmlFor="schedule-time" className="field-label">

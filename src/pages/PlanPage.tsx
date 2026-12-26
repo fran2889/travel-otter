@@ -3,6 +3,7 @@ import {
     BedDouble,
     CalendarDays,
     CalendarRange,
+    CheckCircle2,
     Clock,
     Coins,
     Footprints,
@@ -10,6 +11,7 @@ import {
     Luggage,
     MapPin,
     Pencil,
+    PlaneLanding,
     Plus,
     RotateCcw,
     Sparkles,
@@ -23,22 +25,24 @@ import { useCity } from '../cities/CityContext';
 import { DayPlanColumn } from '../components/DayPlanColumn';
 import { convertMoneyText, formatCostRange, formatExchangeRateDescription } from '../lib/currency';
 import { formatTripDateRange, formatTripLength, getDayDate, getDayIds } from '../lib/dates';
+import { formatFlightDate, getFlightPlanDate, sortFlights } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
 import { findOverlappingEntryIds, isCuratedPlan, sortSchedule } from '../lib/schedule';
-import type { Currency, DayId, ExchangeRate, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
+import type { Currency, DayId, ExchangeRate, Flight, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
 
 interface PlanPageProps {
     schedule: ScheduleEntry[];
     tripDates: TripDates | null;
     hotel: Hotel | null;
+    flights: Flight[];
     currency: Currency;
     exchangeRate: ExchangeRate;
     onOpenSchedule: (placeId: string) => void;
     onRemoveEntry: (entryId: string) => void;
     onResetPlan: () => void;
-    onEditTripDates: () => void;
     onOpenDetails: (placeId: string) => void;
+    onExploreSearch: () => void;
     navigate: (tab: TabId) => void;
 }
 
@@ -48,13 +52,14 @@ export function PlanPage({
     schedule,
     tripDates,
     hotel,
+    flights,
     currency,
     exchangeRate,
     onOpenSchedule,
     onRemoveEntry,
     onResetPlan,
-    onEditTripDates,
     onOpenDetails,
+    onExploreSearch,
     navigate,
 }: PlanPageProps) {
     const city = useCity();
@@ -88,6 +93,27 @@ export function PlanPage({
     const extraIdeas = city.optionalIdeas
         .map(id => placesById[id])
         .filter((place): place is NonNullable<typeof place> => Boolean(place));
+    const sortedFlights = useMemo(() => sortFlights(flights), [flights]);
+    const flightsByDate = useMemo(() => {
+        const map = new Map<string, Flight[]>();
+        for (const flight of sortedFlights) {
+            const date = getFlightPlanDate(flight);
+            const dateFlights = map.get(date);
+            if (dateFlights) dateFlights.push(flight);
+            else map.set(date, [flight]);
+        }
+        return map;
+    }, [sortedFlights]);
+    const flightsOutsideRange = useMemo(
+        () =>
+            tripDates
+                ? sortedFlights.filter(flight => {
+                      const date = getFlightPlanDate(flight);
+                      return date < tripDates.startDate || date > tripDates.endDate;
+                  })
+                : [],
+        [sortedFlights, tripDates]
+    );
 
     const perDayHint = useMemo(() => {
         const parts =
@@ -110,26 +136,28 @@ export function PlanPage({
                     </p>
                     <h1>Your days, your way</h1>
                     <p className="page-head__lede">
-                        Start from the curated two-day route, then shape the rest of your stay. Set your dates to see
-                        every day by calendar date, with weekday closures and free days flagged — or leave dates unset
-                        and plan by day. Everything saves automatically on this device, even offline.
+                        Start from the curated two-day route, then shape the rest of your stay. Set your dates in Trip
+                        to see every day by calendar date, with weekday closures and free days flagged — or leave dates
+                        unset and plan by day. Everything saves automatically on this device, even offline.
                     </p>
                 </div>
                 <div className="plan-head__actions">
-                    <button
-                        type="button"
-                        className="btn btn--secondary"
-                        onClick={onResetPlan}
-                        disabled={curated}
-                        title={
-                            curated
-                                ? 'You’re already using the curated two-day starter plan'
-                                : `Restore the original ${city.defaultSchedule.length}-stop starter plan`
-                        }
-                    >
-                        <RotateCcw size={16} aria-hidden="true" />
-                        Reset to curated plan
-                    </button>
+                    {curated ? (
+                        <p className="plan-curated-note">
+                            <CheckCircle2 size={16} aria-hidden="true" />
+                            Using the curated starter plan
+                        </p>
+                    ) : (
+                        <button
+                            type="button"
+                            className="btn btn--secondary"
+                            onClick={onResetPlan}
+                            title={`Restore the original ${city.defaultSchedule.length}-stop starter plan`}
+                        >
+                            <RotateCcw size={16} aria-hidden="true" />
+                            Reset to curated plan
+                        </button>
+                    )}
                 </div>
             </header>
 
@@ -190,6 +218,19 @@ export function PlanPage({
                 </span>
             </p>
 
+            {flights.length > 0 && !tripDates ? (
+                <div className="plan-flights-hint">
+                    <PlaneLanding size={16} aria-hidden="true" />
+                    <span>
+                        You have {pluralize(flights.length, 'saved flight', 'saved flights')}. Set your trip dates to
+                        see arrivals and departures on the matching day.
+                    </span>
+                    <button type="button" className="text-link" onClick={() => navigate('trip')}>
+                        Set dates in Trip
+                    </button>
+                </div>
+            ) : null}
+
             <div className="plan-base">
                 <div className="trip-date-card">
                     <span className="base-link-card__icon base-link-card__icon--dates" aria-hidden="true">
@@ -208,9 +249,9 @@ export function PlanPage({
                                 : 'Set your first and last day to schedule by date and unlock weekday closure and free-day hints.'}
                         </p>
                     </div>
-                    <button type="button" className="btn btn--secondary btn--sm" onClick={onEditTripDates}>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={() => navigate('trip')}>
                         <CalendarRange size={15} aria-hidden="true" />
-                        {tripDates ? 'Edit dates' : 'Set dates'}
+                        {tripDates ? 'Edit dates in Trip' : 'Set dates in Trip'}
                     </button>
                 </div>
 
@@ -229,31 +270,52 @@ export function PlanPage({
                     </div>
                     <button type="button" className="btn btn--secondary btn--sm" onClick={() => navigate('trip')}>
                         <Luggage size={15} aria-hidden="true" />
-                        {hotel ? 'Manage in Trip' : 'Open Trip'}
+                        {hotel ? 'Edit in Trip' : 'Open Trip'}
                     </button>
                 </div>
             </div>
 
             <div className="plan-days">
-                {dayIds.map(day => (
-                    <DayPlanColumn
-                        key={day}
-                        day={day}
-                        date={getDayDate(tripDates, day)}
-                        summary={summary.perDay[day] ?? summarizeDay(schedule, day, placesById, hotel)}
-                        entries={sortedEntries.filter(entry => entry.day === day)}
-                        placesById={placesById}
-                        hotel={hotel}
-                        currency={currency}
-                        exchangeRate={exchangeRate}
-                        overlapIds={overlapIdsByDay[day] ?? EMPTY_OVERLAP_IDS}
-                        onOpenSchedule={onOpenSchedule}
-                        onRemoveEntry={onRemoveEntry}
-                        onOpenDetails={onOpenDetails}
-                        onExplore={() => navigate('explore')}
-                    />
-                ))}
+                {dayIds.map(day => {
+                    const date = getDayDate(tripDates, day);
+                    return (
+                        <DayPlanColumn
+                            key={day}
+                            day={day}
+                            date={date}
+                            summary={summary.perDay[day] ?? summarizeDay(schedule, day, placesById, hotel)}
+                            entries={sortedEntries.filter(entry => entry.day === day)}
+                            placesById={placesById}
+                            hotel={hotel}
+                            flights={date ? (flightsByDate.get(date) ?? []) : []}
+                            currency={currency}
+                            exchangeRate={exchangeRate}
+                            overlapIds={overlapIdsByDay[day] ?? EMPTY_OVERLAP_IDS}
+                            onOpenSchedule={onOpenSchedule}
+                            onRemoveEntry={onRemoveEntry}
+                            onOpenDetails={onOpenDetails}
+                            onExplore={onExploreSearch}
+                        />
+                    );
+                })}
             </div>
+
+            {flightsOutsideRange.length > 0 && tripDates ? (
+                <div className="plan-flights-hint plan-flights-hint--outside">
+                    <PlaneLanding size={16} aria-hidden="true" />
+                    <span>
+                        {pluralize(flightsOutsideRange.length, 'flight is', 'flights are')} outside your trip dates:{' '}
+                        {flightsOutsideRange
+                            .map(flight => `${flight.flightNumber} (${formatFlightDate(getFlightPlanDate(flight))})`)
+                            .join(', ')}
+                        . {flightsOutsideRange.length === 1 ? 'It won’t' : 'They won’t'} appear on a day column until
+                        the dates overlap.
+                    </span>
+                    <button type="button" className="text-link" onClick={() => navigate('trip')}>
+                        Review flights
+                    </button>
+                </div>
+            ) : null}
 
             {outOfRangeEntries.length > 0 && tripDates ? (
                 <section className="outside-stops" aria-labelledby="outside-stops-heading">

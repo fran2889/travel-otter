@@ -9,10 +9,16 @@ interface ToastProps {
 }
 
 const DEFAULT_DURATION_MS = 4200;
-const ACTION_DURATION_MS = 10_000;
+const ACTION_DURATION_MS = 7000;
+const MULTI_ACTION_DURATION_MS = 10_000;
+
+export function toastDurationMs(toast: Pick<ToastMessage, 'action' | 'durationMs'>): number {
+    return toast.durationMs ?? (toast.action ? ACTION_DURATION_MS : DEFAULT_DURATION_MS);
+}
 
 function toastDuration(toast: ToastMessage, actionCount: number): number {
     if (toast.durationMs !== undefined) return toast.durationMs;
+    if (actionCount > 1) return MULTI_ACTION_DURATION_MS;
     return actionCount > 0 ? ACTION_DURATION_MS : DEFAULT_DURATION_MS;
 }
 
