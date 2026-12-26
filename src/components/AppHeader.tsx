@@ -1,9 +1,9 @@
-import { CalendarDays, Compass, Info, Luggage, Map as MapIcon, MapPin, WifiOff } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { CalendarDays, Compass, Info, Luggage, Map as MapIcon, MapPin, TriangleAlert, WifiOff } from 'lucide-react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import type { CityMeta } from '../cities/types';
-import { formatExchangeRateDescription } from '../lib/currency';
+import { formatExchangeRateDescription, isExchangeRateStale } from '../lib/currency';
 import type { Currency, ExchangeRate, TabId } from '../types';
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -45,10 +45,36 @@ export function AppHeader({
     onSelectCity,
 }: AppHeaderProps) {
     const city = useCity();
+    const [rateOpen, setRateOpen] = useState(false);
+    const rateContextRef = useRef<HTMLDivElement>(null);
+    const rateButtonRef = useRef<HTMLButtonElement>(null);
+    const rateStale = isExchangeRateStale(exchangeRate);
     const handleNav = (event: MouseEvent<HTMLAnchorElement>, target: TabId) => {
         event.preventDefault();
         navigate(target);
     };
+
+    useEffect(() => {
+        setRateOpen(false);
+    }, [tab]);
+
+    useEffect(() => {
+        if (!rateOpen) return undefined;
+        const handlePointerDown = (event: PointerEvent) => {
+            if (!rateContextRef.current?.contains(event.target as Node)) setRateOpen(false);
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            setRateOpen(false);
+            rateButtonRef.current?.focus();
+        };
+        document.addEventListener('pointerdown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [rateOpen]);
 
     return (
         <>
@@ -101,40 +127,84 @@ export function AppHeader({
                             })}
                         </nav>
 
-                        <label className="city-switcher">
-                            <MapPin size={14} aria-hidden="true" />
-                            <span className="sr-only">Choose city guide</span>
-                            <select
-                                className="city-switcher__select"
-                                value={city.id}
-                                onChange={event => onSelectCity(event.target.value)}
-                            >
-                                {cityMetas.map(meta => (
-                                    <option key={meta.id} value={meta.id}>
-                                        {meta.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-
-                        <div
-                            className="currency-toggle"
-                            role="group"
-                            aria-label="Display currency"
-                            title={formatExchangeRateDescription(exchangeRate)}
-                        >
-                            {CURRENCY_OPTIONS.map(option => (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    className={`currency-toggle__option${currency === option.id ? ' is-active' : ''}`}
-                                    aria-pressed={currency === option.id}
-                                    aria-label={option.ariaLabel}
-                                    onClick={() => onCurrencyChange(option.id)}
+                        {cityMetas.length > 1 ? (
+                            <label className="city-switcher">
+                                <MapPin size={14} aria-hidden="true" />
+                                <span className="sr-only">Choose city guide</span>
+                                <select
+                                    className="city-switcher__select"
+                                    value={city.id}
+                                    onChange={event => onSelectCity(event.target.value)}
                                 >
-                                    {option.label}
-                                </button>
-                            ))}
+                                    {cityMetas.map(meta => (
+                                        <option key={meta.id} value={meta.id}>
+                                            {meta.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        ) : null}
+
+                        <div className="currency-context" ref={rateContextRef}>
+                            <div
+                                className="currency-toggle"
+                                role="group"
+                                aria-label="Display currency"
+                                title={formatExchangeRateDescription(exchangeRate)}
+                            >
+                                {CURRENCY_OPTIONS.map(option => (
+                                    <button
+                                        key={option.id}
+                                        type="button"
+                                        className={`currency-toggle__option${currency === option.id ? ' is-active' : ''}`}
+                                        aria-pressed={currency === option.id}
+                                        aria-label={option.ariaLabel}
+                                        onClick={() => onCurrencyChange(option.id)}
+                                    >
+                                        {option.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <button
+                                ref={rateButtonRef}
+                                type="button"
+                                className={`currency-info-btn${rateOpen ? ' is-open' : ''}${rateStale ? ' is-stale' : ''}`}
+                                aria-label="Exchange rate details"
+                                aria-expanded={rateOpen}
+                                aria-controls={rateOpen ? 'exchange-rate-popover' : undefined}
+                                onClick={() => setRateOpen(open => !open)}
+                            >
+                                <Info size={15} aria-hidden="true" />
+                            </button>
+
+                            {rateOpen ? (
+                                <div
+                                    id="exchange-rate-popover"
+                                    className="currency-popover"
+                                    role="region"
+                                    aria-labelledby="exchange-rate-popover-title"
+                                >
+                                    <p id="exchange-rate-popover-title" className="currency-popover__title">
+                                        EUR conversion rate
+                                    </p>
+                                    <p className="currency-popover__rate">
+                                        {formatExchangeRateDescription(exchangeRate)}
+                                    </p>
+                                    <p className="currency-popover__note">
+                                        Used when prices are shown in euros. Prices are stored in złoty.
+                                    </p>
+                                    {rateStale ? (
+                                        <p className="currency-popover__stale">
+                                            <TriangleAlert size={14} aria-hidden="true" />
+                                            <span>
+                                                This rate may be out of date — it refreshes automatically when euro
+                                                prices are shown and you’re online.
+                                            </span>
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
                         </div>
 
                         {!online ? (
