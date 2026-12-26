@@ -287,7 +287,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         );
     }, [setTripDates, showToast, tripDates]);
 
-    const useFlightDatesForTrip = useCallback(() => {
+    const applyFlightDatesToTrip = useCallback(() => {
         const suggestion = suggestTripDatesFromFlights(flights);
         if (!suggestion) return;
         setTripDates(suggestion);
@@ -463,7 +463,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onOpenHotelDialog={openHotelDialog}
                 onPickOnMap={startPickOnMap}
                 onEditTripDates={openTripDatesDialog}
-                onUseFlightDates={useFlightDatesForTrip}
+                onUseFlightDates={applyFlightDatesToTrip}
                 onAddFlight={direction => openFlightDialog(direction)}
                 onEditFlight={flight => openFlightDialog(flight.direction, flight.id)}
                 onRemoveFlight={removeFlight}
