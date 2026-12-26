@@ -1746,13 +1746,6 @@ ol {
   margin-bottom: 1rem;
 }
 
-.map-toolbar__status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-}
-
 .map-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
