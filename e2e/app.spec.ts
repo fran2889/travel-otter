@@ -1551,7 +1551,9 @@ test('currency: rate popover warns about a stale rate and works on mobile', asyn
     const popover = page.getByRole('region', { name: 'EUR conversion rate' });
     await expect(popover).toBeVisible();
     await expect(popover).toContainText('€1 = 4.2000 zł · National Bank of Poland, 18 Dec 2026');
-    await expect(popover).toContainText('This rate may be out of date');
+    await expect(popover).toContainText(
+        'This rate may be out of date — it refreshes automatically when euro prices are shown and you’re online.'
+    );
 
     const box = await popover.boundingBox();
     expect(box).not.toBeNull();

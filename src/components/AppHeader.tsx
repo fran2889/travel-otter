@@ -198,8 +198,8 @@ export function AppHeader({
                                         <p className="currency-popover__stale">
                                             <TriangleAlert size={14} aria-hidden="true" />
                                             <span>
-                                                This rate may be out of date — it refreshes automatically each day when
-                                                you’re online.
+                                                This rate may be out of date — it refreshes automatically when euro
+                                                prices are shown and you’re online.
                                             </span>
                                         </p>
                                     ) : null}
