@@ -8,6 +8,7 @@ import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/date
 import { type DateAdviceStatus, getPlaceDateStatus } from '../lib/dateStatus';
 import { formatDuration } from '../lib/format';
 import {
+    countEntriesByDay,
     entriesForDay,
     findConflicts,
     findNextFreeTime,
@@ -29,14 +30,6 @@ interface ScheduleDialogProps {
     onClose: () => void;
     onSave: (day: DayId, time: string) => void;
     onRemove: () => void;
-}
-
-function countEntriesByDay(entries: ScheduleEntry[]): Record<number, number> {
-    const counts: Record<number, number> = {};
-    for (const entry of entries) {
-        counts[entry.day] = (counts[entry.day] ?? 0) + 1;
-    }
-    return counts;
 }
 
 function dayAdviceLabel(status: DateAdviceStatus): string | null {

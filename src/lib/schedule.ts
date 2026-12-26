@@ -119,7 +119,7 @@ export interface SuggestedSlotOptions {
     ignoreId?: string;
 }
 
-function countEntriesByDay(entries: ScheduleEntry[]): Record<number, number> {
+export function countEntriesByDay(entries: ScheduleEntry[]): Record<number, number> {
     const counts: Record<number, number> = {};
     for (const entry of entries) {
         counts[entry.day] = (counts[entry.day] ?? 0) + 1;
