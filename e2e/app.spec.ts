@@ -1608,13 +1608,40 @@ test('map: reduced-motion preference keeps selection and fit controls instant', 
     await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
     await expect(page.locator('.map-list-item')).toHaveCount(40);
 
-    await page.locator('.map-list-item').filter({ hasText: 'Royal Castle' }).click();
+    // Sample Leaflet's animated tile transforms across frames to prove the view
+    // lands in one step rather than starting a fly/zoom animation.
+    const clickAndWatchTileTransforms = (querySelector: string, labelText?: string) =>
+        page.evaluate(
+            async ({ selector, text }) => {
+                const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+                const target = text ? candidates.find(element => element.textContent?.includes(text)) : candidates[0];
+                if (!target) throw new Error(`Missing map control: ${selector}${text ? ` (${text})` : ''}`);
+                const signature = () =>
+                    Array.from(document.querySelectorAll<HTMLElement>('.leaflet-tile-container'))
+                        .map(container => container.style.transform)
+                        .join(';');
+                target.click();
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                const settled = signature();
+                await new Promise(resolve => setTimeout(resolve, 150));
+                return { settled, later: signature() };
+            },
+            { selector: querySelector, text: labelText }
+        );
+
+    const selectionMotion = await clickAndWatchTileTransforms('.map-list-item', 'Royal Castle');
+    expect(selectionMotion.later, 'selecting a place should not animate the map').toBe(selectionMotion.settled);
     await expect(page.locator('.map-selected__title')).toHaveText('Royal Castle');
     await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
 
-    await page.getByRole('button', { name: 'Fit all visible places on the map' }).click();
+    const fitMotion = await clickAndWatchTileTransforms('button[aria-label="Fit all visible places on the map"]');
+    expect(fitMotion.later, 'fitting places should not animate the map').toBe(fitMotion.settled);
     await expect(page.locator('.map-pin.is-selected')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Reset map view to show all places and clear selection' }).click();
+
+    const resetMotion = await clickAndWatchTileTransforms(
+        'button[aria-label="Reset map view to show all places and clear selection"]'
+    );
+    expect(resetMotion.later, 'resetting the map should not animate the map').toBe(resetMotion.settled);
     await expect(page.locator('.map-selected')).toHaveCount(0);
 });
 
