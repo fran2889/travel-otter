@@ -1910,6 +1910,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 
     for (const selector of [
         '.currency-toggle__option',
+        '.currency-info-btn',
         '.chip',
         '.place-card .heart-btn',
         '.mobile-nav__link',
@@ -1959,7 +1960,13 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     const desktopSizes = await page.evaluate(() => {
-        const selectors = ['.currency-toggle__option', '.chip', '.place-card .heart-btn', '.footer-link'];
+        const selectors = [
+            '.currency-toggle__option',
+            '.currency-info-btn',
+            '.chip',
+            '.place-card .heart-btn',
+            '.footer-link',
+        ];
         return selectors.map(selector => {
             const element = document.querySelector(selector);
             return { selector, height: element?.getBoundingClientRect().height ?? 0 };

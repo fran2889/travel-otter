@@ -5900,11 +5900,6 @@ ol {
     gap: 0.2rem;
   }
 
-  .currency-info-btn {
-    width: 27px;
-    height: 27px;
-  }
-
   .city-switcher {
     padding: 2px 4px;
     min-height: 30px;
@@ -6008,6 +6003,7 @@ ol {
 
   .icon-btn,
   .icon-btn--sm,
+  .currency-info-btn,
   .place-card .heart-btn,
   .map-selected .heart-btn {
     width: 44px;
@@ -6070,11 +6066,6 @@ ol {
 
   .currency-context {
     gap: 0.15rem;
-  }
-
-  .currency-info-btn {
-    width: 24px;
-    height: 24px;
   }
 
   .city-switcher {
