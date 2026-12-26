@@ -17,6 +17,7 @@ interface TripPageProps {
     tripDates: TripDates | null;
     onOpenHotelDialog: () => void;
     onPickOnMap: () => void;
+    onRemoveHotel: () => void;
     onEditTripDates: () => void;
     onUseFlightDates: () => void;
     onAddFlight: (direction: FlightDirection) => void;
@@ -32,6 +33,7 @@ export function TripPage({
     tripDates,
     onOpenHotelDialog,
     onPickOnMap,
+    onRemoveHotel,
     onEditTripDates,
     onUseFlightDates,
     onAddFlight,
@@ -168,6 +170,7 @@ export function TripPage({
                         hotel={hotel}
                         onOpenDialog={onOpenHotelDialog}
                         onPickOnMap={onPickOnMap}
+                        onRemove={hotel ? onRemoveHotel : undefined}
                         onShowOnMap={hotel ? () => navigate('map') : undefined}
                     />
 
