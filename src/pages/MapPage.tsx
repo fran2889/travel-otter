@@ -9,13 +9,12 @@ import {
     Info,
     MapPin,
     Navigation,
-    Search,
-    X,
 } from 'lucide-react';
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { MapView } from '../components/MapView';
+import { SearchField } from '../components/SearchField';
 import { CATEGORY_LIST, CATEGORY_META } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
@@ -40,6 +39,7 @@ interface MapPageProps {
     onSchedule: (placeId: string) => void;
     onOpenDetails: (placeId: string) => void;
     onOpenTrip: () => void;
+    onOpenHotelDialog: () => void;
     onCancelPick: () => void;
     onPickCoordinate: (lat: number, lng: number) => void;
 }
@@ -60,12 +60,14 @@ export function MapPage({
     onSchedule,
     onOpenDetails,
     onOpenTrip,
+    onOpenHotelDialog,
     onCancelPick,
     onPickCoordinate,
 }: MapPageProps) {
     const city = useCity();
     const places = city.places;
     const [selectedId, setSelectedId] = useState<string | null>(initialPlaceId);
+    const selectedPanelRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
         if (initialPlaceId) setSelectedId(initialPlaceId);
@@ -106,6 +108,21 @@ export function MapPage({
         onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
     };
 
+    const hasFilters =
+        filters.category !== 'all' || filters.freeOnly || filters.favouritesOnly || filters.query.trim() !== '';
+
+    useEffect(() => {
+        if (!selectedId) return;
+        if (!window.matchMedia('(max-width: 1000px)').matches) return;
+        const panel = selectedPanelRef.current;
+        if (!panel) return;
+        const rect = panel.getBoundingClientRect();
+        const offscreen = rect.top < 0 || rect.bottom > window.innerHeight;
+        if (!offscreen) return;
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        panel.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
+    }, [selectedId]);
+
     const selectedStyle = selectedMeta
         ? ({
               '--cat-color': selectedMeta.color,
@@ -145,57 +162,17 @@ export function MapPage({
                 </div>
             ) : null}
 
-            <div className="filter-bar map-toolbar" role="search" aria-label="Search and filter map places">
-                <div className="filter-bar__row">
-                    <div className="search-field">
-                        <Search size={18} aria-hidden="true" />
-                        <input
-                            id="map-place-search"
-                            type="search"
-                            value={filters.query}
-                            onChange={event => patchFilters({ query: event.target.value })}
-                            placeholder="Search places, food, free days…"
-                            aria-label="Search places"
-                            autoComplete="off"
-                        />
-                        {filters.query ? (
-                            <button
-                                type="button"
-                                className="search-field__clear"
-                                onClick={() => patchFilters({ query: '' })}
-                                aria-label="Clear search"
-                            >
-                                <X size={15} aria-hidden="true" />
-                            </button>
-                        ) : null}
-                    </div>
-                    <div className="filter-bar__toggles">
-                        <button
-                            type="button"
-                            className={`chip chip--toggle chip--free${filters.freeOnly ? ' is-active' : ''}`}
-                            aria-pressed={filters.freeOnly}
-                            onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
-                        >
-                            <Coins size={15} aria-hidden="true" />
-                            Free entry
-                        </button>
-                        <button
-                            type="button"
-                            className={`chip chip--toggle chip--fav${filters.favouritesOnly ? ' is-active' : ''}`}
-                            aria-pressed={filters.favouritesOnly}
-                            onClick={() => patchFilters({ favouritesOnly: !filters.favouritesOnly })}
-                        >
-                            <Heart
-                                size={15}
-                                fill={filters.favouritesOnly ? 'currentColor' : 'none'}
-                                aria-hidden="true"
-                            />
-                            Favourites
-                            <span className="chip__count">{favourites.length}</span>
-                        </button>
-                    </div>
+            <div className="filter-bar map-toolbar" role="group" aria-label="Filter map places">
+                <div className="map-toolbar__search">
+                    <SearchField
+                        id="map-search"
+                        value={filters.query}
+                        onChange={query => patchFilters({ query })}
+                        ariaLabel="Search places on the map"
+                        clearLabel="Clear map search"
+                    />
                 </div>
-                <div className="filter-bar__row filter-bar__row--bottom">
+                <div className="filter-bar__row filter-bar__row--chips">
                     <div className="filter-chips" role="group" aria-label="Filter by category">
                         <button
                             type="button"
@@ -227,16 +204,41 @@ export function MapPage({
                             );
                         })}
                     </div>
-                    <div className="map-toolbar__status">
-                        <p className="filter-count" role="status" aria-live="polite">
-                            Showing <strong>{visiblePlaces.length}</strong> of {places.length} places on the map
-                        </p>
-                        {visiblePlaces.length < places.length ? (
-                            <button type="button" className="text-link" onClick={clearMapFilters}>
-                                Clear map filters
-                            </button>
-                        ) : null}
+                    <div className="filter-bar__toggles">
+                        <button
+                            type="button"
+                            className={`chip chip--toggle chip--free${filters.freeOnly ? ' is-active' : ''}`}
+                            aria-pressed={filters.freeOnly}
+                            onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
+                        >
+                            <Coins size={15} aria-hidden="true" />
+                            Free or free-day
+                        </button>
+                        <button
+                            type="button"
+                            className={`chip chip--toggle chip--fav${filters.favouritesOnly ? ' is-active' : ''}`}
+                            aria-pressed={filters.favouritesOnly}
+                            onClick={() => patchFilters({ favouritesOnly: !filters.favouritesOnly })}
+                        >
+                            <Heart
+                                size={15}
+                                fill={filters.favouritesOnly ? 'currentColor' : 'none'}
+                                aria-hidden="true"
+                            />
+                            Favourites
+                            <span className="chip__count">{favourites.length}</span>
+                        </button>
                     </div>
+                </div>
+                <div className="filter-bar__row filter-bar__row--bottom">
+                    <p className="filter-count" role="status" aria-live="polite">
+                        Showing <strong>{visiblePlaces.length}</strong> of {places.length} places on the map
+                    </p>
+                    {hasFilters ? (
+                        <button type="button" className="text-link" onClick={clearMapFilters}>
+                            Clear map filters
+                        </button>
+                    ) : null}
                 </div>
             </div>
 
@@ -266,10 +268,23 @@ export function MapPage({
                                 Trip
                             </button>
                         </div>
-                    ) : null}
+                    ) : (
+                        <div className="map-hotel-note map-hotel-note--empty">
+                            <span className="map-hotel-note__icon" aria-hidden="true">
+                                <BedDouble size={17} />
+                            </span>
+                            <div className="map-hotel-note__text">
+                                <span className="eyebrow">Your base</span>
+                                <strong>No hotel pinned yet</strong>
+                            </div>
+                            <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenHotelDialog}>
+                                Pin your hotel
+                            </button>
+                        </div>
+                    )}
 
                     {selectedPlace && selectedMeta ? (
-                        <article className="map-selected" style={selectedStyle}>
+                        <article className="map-selected" style={selectedStyle} ref={selectedPanelRef}>
                             <div className="map-selected__top">
                                 <div className="map-selected__badges">
                                     <span className="badge badge--category">
