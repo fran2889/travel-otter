@@ -1985,7 +1985,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
 });
 
 test('responsive: offline header fits at narrow widths', async ({ browser }) => {
-    for (const width of [320, 421, 440, 460, 461, 480]) {
+    for (const width of [320, 421, 440, 460, 480, 500, 520, 521]) {
         const context = await browser.newContext({ viewport: { width, height: 800 } });
         const page = await context.newPage();
         await page.goto('/', { waitUntil: 'networkidle' });
