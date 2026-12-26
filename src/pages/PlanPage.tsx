@@ -95,21 +95,22 @@ export function PlanPage({
     const extraIdeas = city.optionalIdeas
         .map(id => placesById[id])
         .filter((place): place is NonNullable<typeof place> => Boolean(place));
+    const sortedFlights = useMemo(() => sortFlights(flights), [flights]);
     const flightsByDate = useMemo(() => {
         const map = new Map<string, Flight[]>();
-        for (const flight of sortFlights(flights)) {
+        for (const flight of sortedFlights) {
             const dateFlights = map.get(flight.date);
             if (dateFlights) dateFlights.push(flight);
             else map.set(flight.date, [flight]);
         }
         return map;
-    }, [flights]);
+    }, [sortedFlights]);
     const flightsOutsideRange = useMemo(
         () =>
             tripDates
-                ? flights.filter(flight => flight.date < tripDates.startDate || flight.date > tripDates.endDate)
+                ? sortedFlights.filter(flight => flight.date < tripDates.startDate || flight.date > tripDates.endDate)
                 : [],
-        [flights, tripDates]
+        [sortedFlights, tripDates]
     );
 
     const perDayHint = useMemo(() => {
