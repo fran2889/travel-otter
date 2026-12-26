@@ -24,18 +24,20 @@ dates, and the practical bits that make a stay easy.
   date visible on the timeline.
 - **Favourites** — save any place with the heart button, review them with the
   Favourites filter, and keep them across visits.
-- **Trip dates & plan** — set a first and last day in Trip (or from the Plan
-  page) and every date in between becomes a schedulable day. The curated 12-stop
-  starter itinerary maps onto the first two dates: Day 1 covers the Old Town, a
-  vegetarian milk-bar lunch, Royal Castle, POLIN and the Vistula; Day 2 covers
-  Kanonia, Saxon Garden, the Palace of Culture terrace, Blikle, Łazienki,
-  Fotoplastikon and the Neon Museum. Add any place to any trip date, pick a
-  start time, and get warnings for overlaps, weekday closures, free-entry days
-  and fixed-date events. Shortening the trip never deletes stops — anything
-  outside the range stays in an “Outside your trip dates” tray. Extra curated
-  ideas for Day 3+ include Wilanów, the Rising Museum, Copernicus, Museum of
-  Warsaw, the BUW rooftop, Praga and Highline. Every stop can be moved, removed
-  (with Undo) or reset back to the curated starter plan.
+- **Trip dates & plan** — set a first and last day in the Trip tab or from the
+  shared Trip dates dialog opened by Explore’s state-aware CTA and setup
+  checklist actions; every date in between becomes a schedulable day. The Plan
+  tab shows those dates read-only and links back to Trip to change them. The
+  curated 12-stop starter itinerary maps onto the first two dates: Day 1 covers
+  the Old Town, a vegetarian milk-bar lunch, Royal Castle, POLIN and the
+  Vistula; Day 2 covers Kanonia, Saxon Garden, the Palace of Culture terrace,
+  Blikle, Łazienki, Fotoplastikon and the Neon Museum. Add any place to any trip
+  date, pick a start time, and get warnings for overlaps, weekday closures,
+  free-entry days and fixed-date events. Shortening the trip never deletes stops
+  — anything outside the range stays in an “Outside your trip dates” tray. Extra
+  curated ideas for Day 3+ include Wilanów, the Rising Museum, Copernicus,
+  Museum of Warsaw, the BUW rooftop, Praga and Highline. Every stop can be
+  moved, removed (with Undo) or reset back to the curated starter plan.
 - **Spend & walking estimates** — the plan totals food and entry costs (with
   free-day picks flagged), counts no-ticket stops, estimates walking distance
   and flags longer hops for transit.
@@ -45,6 +47,10 @@ dates, and the practical bits that make a stay easy.
   rate refreshes at most once per day from a keyless public API (see
   [Currency conversion](#currency-conversion)) and keeps working offline from
   the last stored rate.
+- **Guided first run** — the Explore hero adapts to what is still missing,
+  prompting for trip dates, then a hotel, then opening your plan. A dismissible
+  “Set up your trip” checklist tracks dates, hotel and flights with direct
+  actions and hides itself once everything is complete.
 - **Trip tab — dates, hotel & flights** — trip dates, hotel and flight
   management live together in their own tab. Pin a hotel by searching for a
   Warsaw address, using your current location or dropping a pin on the map; see

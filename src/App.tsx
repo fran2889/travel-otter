@@ -479,7 +479,6 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onOpenSchedule={openSchedule}
                 onRemoveEntry={removeEntry}
                 onResetPlan={resetPlan}
-                onEditTripDates={openTripDatesDialog}
                 onOpenDetails={openDetails}
                 onExploreSearch={openExploreSearch}
                 navigate={navigate}
@@ -501,6 +500,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 schedule={schedule}
                 tripDates={tripDates}
                 hotel={hotel}
+                flightCount={flights.length}
                 currency={currency}
                 exchangeRate={exchangeRate}
                 filters={filters}
@@ -510,6 +510,8 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onToggleFavourite={toggleFavourite}
                 onSchedule={openSchedule}
                 onOpenDetails={openDetails}
+                onOpenTripDatesDialog={openTripDatesDialog}
+                onOpenHotelDialog={openHotelDialog}
                 navigate={navigate}
             />
         );
