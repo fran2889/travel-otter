@@ -975,7 +975,7 @@ test('map: offline pick explains connection need and saves coordinates with expl
 
     // The toast action opens Trip, where the coordinate pin can be renamed.
     await toast.getByRole('button', { name: 'Open Trip' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stay & flights');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trip details');
     await expect(page.locator('.trip-panel .hotel-card__name')).toHaveText('Dropped pin');
     await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
     const reopen = page.getByRole('dialog', { name: 'Pin your hotel' });
