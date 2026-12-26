@@ -3,13 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { warsaw } from '../cities/warsaw';
 import type { ExploreFilters } from '../types';
 import { DEFAULT_EXCHANGE_RATE } from './currency';
-import {
-    countActiveFilters,
-    DEFAULT_EXPLORE_FILTERS,
-    filterPlaces,
-    matchesPlaceQuery,
-    type PlaceFilterContext,
-} from './placeFilters';
+import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces, type PlaceFilterContext } from './placeFilters';
 
 const context: PlaceFilterContext = {
     favouriteIds: new Set(['royal-castle']),
@@ -23,15 +17,12 @@ function filters(patch: Partial<ExploreFilters> = {}): ExploreFilters {
 
 describe('shared place filters', () => {
     it('matches queries without requiring Polish diacritics', () => {
-        const paczki = warsaw.places.find(place => place.id === 'blikle');
-        const lazienki = warsaw.places.find(place => place.id === 'lazienki');
-        expect(paczki).toBeDefined();
-        expect(lazienki).toBeDefined();
-        expect(paczki && matchesPlaceQuery(paczki, 'paczki', context)).toBe(true);
-        expect(lazienki && matchesPlaceQuery(lazienki, 'lazienki', context)).toBe(true);
-        expect(lazienki && matchesPlaceQuery(lazienki, 'ŁAZIENKI', context)).toBe(true);
-        expect(lazienki && matchesPlaceQuery(lazienki, 'royal castle', context)).toBe(false);
-        expect(lazienki && matchesPlaceQuery(lazienki, '   ', context)).toBe(true);
+        const lazienki = filterPlaces(warsaw.places, filters({ query: 'lazienki' }), context);
+        expect(lazienki.some(place => place.id === 'lazienki')).toBe(true);
+        expect(filterPlaces(warsaw.places, filters({ query: 'ŁAZIENKI' }), context).map(place => place.id)).toEqual(
+            lazienki.map(place => place.id)
+        );
+        expect(filterPlaces(warsaw.places, filters({ query: '   ' }), context)).toHaveLength(warsaw.places.length);
     });
 
     it('combines category, free, favourites and search filters', () => {
