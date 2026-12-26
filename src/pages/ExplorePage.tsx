@@ -41,6 +41,7 @@ interface ExplorePageProps {
     focusSearchRequest: number;
     onFocusSearchHandled: () => void;
     onToggleFavourite: (placeId: string) => void;
+    onQuickAdd: (placeId: string) => void;
     onSchedule: (placeId: string) => void;
     onOpenDetails: (placeId: string) => void;
     onOpenTripDatesDialog: () => void;
@@ -71,6 +72,7 @@ export function ExplorePage({
     focusSearchRequest,
     onFocusSearchHandled,
     onToggleFavourite,
+    onQuickAdd,
     onSchedule,
     onOpenDetails,
     onOpenTripDatesDialog,
@@ -451,6 +453,7 @@ export function ExplorePage({
                                 currency={currency}
                                 exchangeRate={exchangeRate}
                                 onToggleFavourite={onToggleFavourite}
+                                onQuickAdd={onQuickAdd}
                                 onSchedule={onSchedule}
                                 onOpenDetails={onOpenDetails}
                             />

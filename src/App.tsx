@@ -34,7 +34,14 @@ import {
 import { reverseGeocode } from './lib/geocoding';
 import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
-import { isCuratedPlan, nextEntryId, sanitizeFavourites, sanitizeSchedule, sortSchedule } from './lib/schedule';
+import {
+    getSuggestedSlot,
+    isCuratedPlan,
+    nextEntryId,
+    sanitizeFavourites,
+    sanitizeSchedule,
+    sortSchedule,
+} from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
 import { APP_VERSION } from './lib/version';
 import { EssentialsPage } from './pages/EssentialsPage';
@@ -51,6 +58,7 @@ import type {
     Hotel,
     ScheduleEntry,
     TabId,
+    ToastAction,
     ToastMessage,
     TripDates,
 } from './types';
@@ -113,9 +121,15 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const toastCounter = useRef(0);
     const pickSessionRef = useRef(0);
 
-    const showToast = useCallback((text: string, action?: ToastMessage['action'], options?: ToastOptions) => {
+    const showToast = useCallback((text: string, action?: ToastAction | ToastAction[], options?: ToastOptions) => {
+        const actions = action ? (Array.isArray(action) ? action : [action]) : undefined;
         toastCounter.current += 1;
-        setToast({ id: toastCounter.current, text, action, ...options });
+        setToast({
+            id: toastCounter.current,
+            text,
+            actions: actions && actions.length > 0 ? actions : undefined,
+            ...options,
+        });
     }, []);
 
     const dismissToast = useCallback(() => setToast(null), []);
@@ -204,6 +218,36 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const openSchedule = useCallback((placeId: string) => {
         setScheduleTargetId(placeId);
     }, []);
+
+    const quickAddPlace = useCallback(
+        (placeId: string) => {
+            const place = city.placesById[placeId];
+            if (!place) return;
+            if (schedule.some(entry => entry.placeId === placeId)) {
+                openSchedule(placeId);
+                return;
+            }
+
+            const { day, time } = getSuggestedSlot(schedule, tripDates, place, {
+                placesById: city.placesById,
+                fallbackDays: city.defaultDayCount,
+            });
+            const newEntry: ScheduleEntry = { id: nextEntryId(), placeId, day, time };
+            setSchedule(previous =>
+                previous.some(entry => entry.placeId === placeId) ? previous : sortSchedule([...previous, newEntry])
+            );
+            setDetailPlaceId(null);
+            const dayReference = formatDayReference(day, tripDates);
+            showToast(`Added ${place.name} to ${dayReference} at ${time}`, [
+                {
+                    label: 'Undo',
+                    onClick: () => setSchedule(previous => previous.filter(entry => entry.id !== newEntry.id)),
+                },
+                { label: 'Edit', onClick: () => openSchedule(placeId) },
+            ]);
+        },
+        [city.defaultDayCount, city.placesById, openSchedule, schedule, setSchedule, showToast, tripDates]
+    );
 
     const saveSchedule = useCallback(
         (placeId: string, day: DayId, time: string) => {
@@ -439,6 +483,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     filters={filters}
                     onFiltersChange={setFilters}
                     onToggleFavourite={toggleFavourite}
+                    onQuickAdd={quickAddPlace}
                     onSchedule={openSchedule}
                     onOpenDetails={openDetails}
                     onOpenTrip={() => navigate('trip')}
@@ -508,6 +553,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 focusSearchRequest={exploreSearchRequest}
                 onFocusSearchHandled={handleExploreSearchHandled}
                 onToggleFavourite={toggleFavourite}
+                onQuickAdd={quickAddPlace}
                 onSchedule={openSchedule}
                 onOpenDetails={openDetails}
                 onOpenTripDatesDialog={openTripDatesDialog}
@@ -575,6 +621,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     exchangeRate={exchangeRate}
                     onClose={closeDetails}
                     onToggleFavourite={toggleFavourite}
+                    onQuickAdd={quickAddPlace}
                     onSchedule={openSchedule}
                     onShowOnMap={showOnMap}
                 />
@@ -626,7 +673,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 />
             ) : null}
 
-            <Toast toast={toast} onDismiss={dismissToast} />
+            <Toast key={toast?.id ?? 'dismissed'} toast={toast} onDismiss={dismissToast} />
         </div>
     );
 }

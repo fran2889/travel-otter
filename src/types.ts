@@ -137,13 +137,15 @@ export interface Coordinates {
     lng: number;
 }
 
+export interface ToastAction {
+    label: string;
+    onClick: () => void;
+}
+
 export interface ToastMessage {
     id: number;
     text: string;
-    action?: {
-        label: string;
-        onClick: () => void;
-    };
+    actions?: ToastAction[];
     /** Keep the toast visible until the user acts or dismisses it. */
     persistent?: boolean;
     /** Optional override for auto-dismiss timing in milliseconds. */
