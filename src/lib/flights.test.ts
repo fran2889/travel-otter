@@ -99,6 +99,26 @@ describe('flight storage helpers', () => {
         ).toBeNull();
     });
 
+    it('picks the earliest arrival and latest departure among multiple flights', () => {
+        const earlyIncoming = { ...incoming, id: 'in-early', date: '2027-01-02' };
+        const lateIncoming = { ...incoming, id: 'in-late', date: '2027-01-08' };
+        const earlyOutgoing = { ...outgoing, id: 'out-early', date: '2027-01-05' };
+        const lateOutgoing = { ...outgoing, id: 'out-late', date: '2027-01-12' };
+
+        expect(suggestTripDatesFromFlights([lateIncoming, earlyOutgoing, earlyIncoming, lateOutgoing])).toEqual({
+            startDate: '2027-01-02',
+            endDate: '2027-01-12',
+        });
+        expect(suggestTripDatesFromFlights([lateIncoming, earlyIncoming])).toEqual({
+            startDate: '2027-01-02',
+            endDate: '2027-01-08',
+        });
+        expect(suggestTripDatesFromFlights([lateOutgoing, earlyOutgoing])).toEqual({
+            startDate: '2027-01-05',
+            endDate: '2027-01-12',
+        });
+    });
+
     it('keeps valid flights, trims fields and drops junk or duplicates', () => {
         const cleaned = sanitizeFlights(
             [
