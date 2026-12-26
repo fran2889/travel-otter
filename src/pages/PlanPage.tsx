@@ -25,7 +25,7 @@ import { useCity } from '../cities/CityContext';
 import { DayPlanColumn } from '../components/DayPlanColumn';
 import { convertMoneyText, formatCostRange, formatExchangeRateDescription } from '../lib/currency';
 import { formatTripDateRange, formatTripLength, getDayDate, getDayIds } from '../lib/dates';
-import { formatFlightDate, sortFlights } from '../lib/flights';
+import { formatFlightDate, getFlightPlanDate, sortFlights } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
 import { findOverlappingEntryIds, isCuratedPlan, sortSchedule } from '../lib/schedule';
@@ -99,16 +99,20 @@ export function PlanPage({
     const flightsByDate = useMemo(() => {
         const map = new Map<string, Flight[]>();
         for (const flight of sortedFlights) {
-            const dateFlights = map.get(flight.date);
+            const date = getFlightPlanDate(flight);
+            const dateFlights = map.get(date);
             if (dateFlights) dateFlights.push(flight);
-            else map.set(flight.date, [flight]);
+            else map.set(date, [flight]);
         }
         return map;
     }, [sortedFlights]);
     const flightsOutsideRange = useMemo(
         () =>
             tripDates
-                ? sortedFlights.filter(flight => flight.date < tripDates.startDate || flight.date > tripDates.endDate)
+                ? sortedFlights.filter(flight => {
+                      const date = getFlightPlanDate(flight);
+                      return date < tripDates.startDate || date > tripDates.endDate;
+                  })
                 : [],
         [sortedFlights, tripDates]
     );
@@ -304,7 +308,7 @@ export function PlanPage({
                     <span>
                         {pluralize(flightsOutsideRange.length, 'flight is', 'flights are')} outside your trip dates:{' '}
                         {flightsOutsideRange
-                            .map(flight => `${flight.flightNumber} (${formatFlightDate(flight.date)})`)
+                            .map(flight => `${flight.flightNumber} (${formatFlightDate(getFlightPlanDate(flight))})`)
                             .join(', ')}
                         . {flightsOutsideRange.length === 1 ? 'It won’t' : 'They won’t'} appear on a day column until
                         the dates overlap.

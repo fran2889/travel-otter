@@ -767,6 +767,65 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stay & flights');
 });
 
+test('flights: overnight arrivals land on the next plan day and trip start', async ({ page }) => {
+    await page.addInitScript(() => {
+        window.localStorage.setItem(
+            'warsaw-otter:v1:warsaw:flights',
+            JSON.stringify([
+                {
+                    id: 'flight-overnight',
+                    direction: 'incoming',
+                    flightNumber: 'LO 281',
+                    airport: 'WAW',
+                    city: 'London Heathrow Airport (LHR)',
+                    date: '2027-01-31',
+                    departureTime: '22:40',
+                    arrivalTime: '05:55',
+                },
+                {
+                    id: 'flight-out',
+                    direction: 'outgoing',
+                    flightNumber: 'W6 1235',
+                    airport: 'WMI',
+                    city: 'Gdańsk Lech Wałęsa Airport (GDN)',
+                    date: '2027-02-04',
+                    departureTime: '18:20',
+                },
+            ])
+        );
+    });
+
+    await page.goto('/#/warsaw/trip');
+    await expect(page.locator('.flight-card')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Use flight dates/ })).toHaveAttribute(
+        'aria-label',
+        'Use flight dates: Mon 1 – Thu 4 Feb 2027'
+    );
+    await page.getByRole('button', { name: /Use flight dates/ }).click();
+    await expect(page.locator('.toast')).toContainText('Trip dates set from flights: Mon 1 – Thu 4 Feb 2027');
+
+    await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
+    const arrival = page.locator('.day-plan--1 .day-flight--incoming');
+    await expect(arrival).toContainText('LO 281');
+    await expect(arrival).toContainText('Departs 22:40 · Arrives 05:55');
+    await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
+    const departure = page.locator('.day-plan--4 .day-flight--outgoing');
+    await expect(departure).toContainText('W6 1235');
+    await expect(page.locator('.day-plan--4 .eyebrow')).toContainText('Day 4 · Thu 4 Feb');
+
+    // With only the departure date in range, the overnight flight is outside on its arrival day.
+    await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates' }).click();
+    const datesDialog = page.getByRole('dialog', { name: 'Trip dates' });
+    await datesDialog.getByLabel('First day').fill('2027-01-31');
+    await datesDialog.getByLabel('Last day').fill('2027-01-31');
+    await datesDialog.getByRole('button', { name: 'Save dates' }).click();
+    const outside = page.locator('.plan-flights-hint--outside');
+    await expect(outside).toContainText('2 flights are outside your trip dates');
+    await expect(outside).toContainText('LO 281 (Mon 1 Feb 2027)');
+    await expect(outside).toContainText('W6 1235 (Thu 4 Feb 2027)');
+    await expect(page.locator('.day-plan--1 .day-flight')).toHaveCount(0);
+});
+
 test('dialogs: Back closes instead of navigating, focus returns and mobile details keep actions visible', async ({
     page,
 }) => {

@@ -1,6 +1,6 @@
 import type { CityAirport } from '../cities/types';
 import type { Flight, FlightDirection, TripDates } from '../types';
-import { formatFlightDate, isValidFlightDate, isValidTripDates } from './dates';
+import { addDays, formatFlightDate, isValidFlightDate, isValidTripDates } from './dates';
 import { isValidTime } from './schedule';
 
 export { formatFlightDate, isValidFlightDate };
@@ -80,6 +80,20 @@ export function sortFlights(flights: Flight[]): Flight[] {
 }
 
 /**
+ * Calendar date a flight belongs to on the trip plan: the arrival day for incoming
+ * flights (rolling to the next day when arrivalTime is earlier than departureTime),
+ * or the departure day for outgoing flights.
+ */
+export function getFlightPlanDate(
+    flight: Pick<Flight, 'direction' | 'date' | 'departureTime' | 'arrivalTime'>
+): string {
+    if (flight.direction !== 'incoming' || !flight.arrivalTime || !isValidFlightDate(flight.date)) {
+        return flight.date;
+    }
+    return flight.arrivalTime < flight.departureTime ? addDays(flight.date, 1) : flight.date;
+}
+
+/**
  * Suggest an inclusive trip range from saved flights: earliest arrival to latest departure,
  * falling back to the earliest/latest dated flight when one direction is missing.
  * Returns null when there are no dated flights or the resulting range is invalid.
@@ -88,14 +102,14 @@ export function suggestTripDatesFromFlights(flights: Flight[]): TripDates | null
     const datedFlights = flights.filter(flight => isValidFlightDate(flight.date));
     if (datedFlights.length === 0) return null;
 
-    const dates = datedFlights.map(flight => flight.date).sort();
+    const dates = datedFlights.map(getFlightPlanDate).sort();
     const incomingDates = datedFlights
         .filter(flight => flight.direction === 'incoming')
-        .map(flight => flight.date)
+        .map(getFlightPlanDate)
         .sort();
     const outgoingDates = datedFlights
         .filter(flight => flight.direction === 'outgoing')
-        .map(flight => flight.date)
+        .map(getFlightPlanDate)
         .sort();
     const startDate = incomingDates[0] ?? dates[0];
     const endDate = outgoingDates[outgoingDates.length - 1] ?? dates[dates.length - 1];
