@@ -20,8 +20,8 @@ import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration, pluralize } from '../lib/format';
 import { distanceFromHotel } from '../lib/itinerary';
-import { matchesPlaceSearch } from '../lib/placeSearch';
-import type { Category, Currency, ExchangeRate, Hotel, Place, ScheduleEntry, TripDates } from '../types';
+import { DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
+import type { Currency, ExchangeRate, ExploreFilters, Hotel, Place, ScheduleEntry, TripDates } from '../types';
 
 interface MapPageProps {
     favourites: string[];
@@ -30,6 +30,8 @@ interface MapPageProps {
     hotel: Hotel | null;
     currency: Currency;
     exchangeRate: ExchangeRate;
+    filters: ExploreFilters;
+    onFiltersChange: (next: ExploreFilters) => void;
     pickMode: boolean;
     pinning: boolean;
     initialPlaceId: string | null;
@@ -49,6 +51,8 @@ export function MapPage({
     hotel,
     currency,
     exchangeRate,
+    filters,
+    onFiltersChange,
     pickMode,
     pinning,
     initialPlaceId,
@@ -62,10 +66,6 @@ export function MapPage({
 }: MapPageProps) {
     const city = useCity();
     const places = city.places;
-    const [category, setCategory] = useState<'all' | Category>('all');
-    const [freeOnly, setFreeOnly] = useState(false);
-    const [favouritesOnly, setFavouritesOnly] = useState(false);
-    const [query, setQuery] = useState('');
     const [selectedId, setSelectedId] = useState<string | null>(initialPlaceId);
     const selectedPanelRef = useRef<HTMLElement>(null);
 
@@ -80,15 +80,10 @@ export function MapPage({
     const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
     const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
 
-    const visiblePlaces = useMemo(() => {
-        return places.filter(place => {
-            if (category !== 'all' && place.category !== category) return false;
-            if (freeOnly && place.minCost !== 0) return false;
-            if (favouritesOnly && !favouriteSet.has(place.id)) return false;
-            if (!matchesPlaceSearch(place, query, currency, exchangeRate)) return false;
-            return true;
-        });
-    }, [category, freeOnly, favouritesOnly, favouriteSet, places, query, currency, exchangeRate]);
+    const visiblePlaces = useMemo(
+        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, currency, exchangeRate }),
+        [places, filters, favouriteSet, currency, exchangeRate]
+    );
 
     useEffect(() => {
         if (selectedId && !visiblePlaces.some(place => place.id === selectedId)) {
@@ -105,14 +100,16 @@ export function MapPage({
     const SelectedIcon = selectedMeta?.icon;
     const selectedFromHotel = selectedPlace ? distanceFromHotel(hotel, selectedPlace) : null;
 
-    const clearMapFilters = () => {
-        setCategory('all');
-        setFreeOnly(false);
-        setFavouritesOnly(false);
-        setQuery('');
+    const patchFilters = (patch: Partial<ExploreFilters>) => {
+        onFiltersChange({ ...filters, ...patch });
     };
 
-    const hasFilters = category !== 'all' || freeOnly || favouritesOnly || query.trim() !== '';
+    const clearMapFilters = () => {
+        onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
+    };
+
+    const hasFilters =
+        filters.category !== 'all' || filters.freeOnly || filters.favouritesOnly || filters.query.trim() !== '';
 
     useEffect(() => {
         if (!selectedId) return;
@@ -169,8 +166,8 @@ export function MapPage({
                 <div className="map-toolbar__search">
                     <SearchField
                         id="map-search"
-                        value={query}
-                        onChange={setQuery}
+                        value={filters.query}
+                        onChange={query => patchFilters({ query })}
                         ariaLabel="Search places on the map"
                         clearLabel="Clear map search"
                     />
@@ -179,9 +176,9 @@ export function MapPage({
                     <div className="filter-chips" role="group" aria-label="Filter by category">
                         <button
                             type="button"
-                            className={`chip chip--category${category === 'all' ? ' is-active' : ''}`}
-                            aria-pressed={category === 'all'}
-                            onClick={() => setCategory('all')}
+                            className={`chip chip--category${filters.category === 'all' ? ' is-active' : ''}`}
+                            aria-pressed={filters.category === 'all'}
+                            onClick={() => patchFilters({ category: 'all' })}
                         >
                             All
                             <span className="chip__count">{places.length}</span>
@@ -189,7 +186,7 @@ export function MapPage({
                         {CATEGORY_LIST.map(meta => {
                             const Icon = meta.icon;
                             const count = places.filter(place => place.category === meta.id).length;
-                            const active = category === meta.id;
+                            const active = filters.category === meta.id;
                             const style = { '--chip-color': meta.color } as CSSProperties;
                             return (
                                 <button
@@ -198,7 +195,7 @@ export function MapPage({
                                     className={`chip chip--category${active ? ' is-active' : ''}`}
                                     style={style}
                                     aria-pressed={active}
-                                    onClick={() => setCategory(meta.id)}
+                                    onClick={() => patchFilters({ category: meta.id })}
                                 >
                                     <Icon size={14} aria-hidden="true" />
                                     {meta.label}
@@ -210,20 +207,24 @@ export function MapPage({
                     <div className="filter-bar__toggles">
                         <button
                             type="button"
-                            className={`chip chip--toggle chip--free${freeOnly ? ' is-active' : ''}`}
-                            aria-pressed={freeOnly}
-                            onClick={() => setFreeOnly(value => !value)}
+                            className={`chip chip--toggle chip--free${filters.freeOnly ? ' is-active' : ''}`}
+                            aria-pressed={filters.freeOnly}
+                            onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
                         >
                             <Coins size={15} aria-hidden="true" />
                             Free or free-day
                         </button>
                         <button
                             type="button"
-                            className={`chip chip--toggle chip--fav${favouritesOnly ? ' is-active' : ''}`}
-                            aria-pressed={favouritesOnly}
-                            onClick={() => setFavouritesOnly(value => !value)}
+                            className={`chip chip--toggle chip--fav${filters.favouritesOnly ? ' is-active' : ''}`}
+                            aria-pressed={filters.favouritesOnly}
+                            onClick={() => patchFilters({ favouritesOnly: !filters.favouritesOnly })}
                         >
-                            <Heart size={15} fill={favouritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
+                            <Heart
+                                size={15}
+                                fill={filters.favouritesOnly ? 'currentColor' : 'none'}
+                                aria-hidden="true"
+                            />
                             Favourites
                             <span className="chip__count">{favourites.length}</span>
                         </button>

@@ -19,7 +19,7 @@ import { SearchField } from '../components/SearchField';
 import { CATEGORY_LIST } from '../lib/categories';
 import { pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
-import { matchesPlaceSearch } from '../lib/placeSearch';
+import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
 
 interface ExplorePageProps {
@@ -76,28 +76,19 @@ export function ExplorePage({
     const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
     const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
 
-    const filteredPlaces = useMemo(() => {
-        return places.filter(place => {
-            if (filters.category !== 'all' && place.category !== filters.category) return false;
-            if (filters.freeOnly && place.minCost !== 0) return false;
-            if (filters.favouritesOnly && !favouriteSet.has(place.id)) return false;
-            if (!matchesPlaceSearch(place, filters.query, currency, exchangeRate)) return false;
-            return true;
-        });
-    }, [filters, favouriteSet, currency, exchangeRate, places]);
+    const filteredPlaces = useMemo(
+        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, currency, exchangeRate }),
+        [filters, favouriteSet, currency, exchangeRate, places]
+    );
 
-    const activeFilterCount =
-        (filters.category !== 'all' ? 1 : 0) +
-        (filters.freeOnly ? 1 : 0) +
-        (filters.favouritesOnly ? 1 : 0) +
-        (filters.query.trim() ? 1 : 0);
+    const activeFilterCount = countActiveFilters(filters);
 
     const patchFilters = (patch: Partial<ExploreFilters>) => {
         onFiltersChange({ ...filters, ...patch });
     };
 
     const clearFilters = () => {
-        onFiltersChange({ category: 'all', freeOnly: false, favouritesOnly: false, query: '' });
+        onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
     };
 
     const handleHeroSearch = (event: FormEvent<HTMLFormElement>) => {

@@ -32,6 +32,7 @@ import {
     suggestTripDatesFromFlights,
 } from './lib/flights';
 import { reverseGeocode } from './lib/geocoding';
+import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
 import { isCuratedPlan, nextEntryId, sanitizeFavourites, sanitizeSchedule, sortSchedule } from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
@@ -53,13 +54,6 @@ import type {
     ToastMessage,
     TripDates,
 } from './types';
-
-const INITIAL_FILTERS: ExploreFilters = {
-    category: 'all',
-    freeOnly: false,
-    favouritesOnly: false,
-    query: '',
-};
 
 // Leaflet, marker clustering and map logic load only when the Map tab is opened.
 const MapPage = lazy(async () => import('./pages/MapPage').then(module => ({ default: module.MapPage })));
@@ -99,7 +93,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         DEFAULT_EXCHANGE_RATE,
         sanitizeExchangeRate
     );
-    const [filters, setFilters] = useState<ExploreFilters>(INITIAL_FILTERS);
+    const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_EXPLORE_FILTERS);
     const [essentialsSection, setEssentialsSection] = useState<string | null>(null);
     const [exploreSearchRequest, setExploreSearchRequest] = useState(0);
 
@@ -442,6 +436,8 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     pickMode={pickHotelMode}
                     pinning={pinningHotel}
                     initialPlaceId={mapFocusId}
+                    filters={filters}
+                    onFiltersChange={setFilters}
                     onToggleFavourite={toggleFavourite}
                     onSchedule={openSchedule}
                     onOpenDetails={openDetails}
@@ -620,6 +616,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 <FlightDialog
                     key={`${flightDialog.flightId ?? 'new'}-${flightDialog.direction}`}
                     initialDirection={flightDialog.direction}
+                    tripDates={tripDates}
                     flight={editingFlight}
                     onClose={closeFlightDialog}
                     onSave={saveFlight}
