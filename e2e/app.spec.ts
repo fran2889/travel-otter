@@ -32,6 +32,16 @@ async function fulfillJson(route: Route, payload: unknown, status = 200) {
     });
 }
 
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
+
+async function expectNoAccessibilityViolations(page: Page, label: string) {
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    const summary = results.violations.map(
+        violation => `${violation.id} (${violation.nodes.length}): ${violation.nodes[0]?.target.join(' ')}`
+    );
+    expect(summary, label).toEqual([]);
+}
+
 async function emitInstallPrompt(page: Page) {
     await page.evaluate(() => {
         const installWindow = window as Window & { __installPromptCalls?: number };
@@ -719,13 +729,16 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
 
     await page.goto('/#/warsaw/plan');
     await expect(page.locator('.plan-flights-hint')).toContainText('You have 2 saved flights');
+    await expectNoAccessibilityViolations(page, 'Plan with saved flights hint');
 
     await page.goto('/#/warsaw/trip');
     await expect(page.locator('.flight-card')).toHaveCount(2);
+    await expectNoAccessibilityViolations(page, 'Trip with flight date suggestion');
     await page.getByRole('button', { name: /Use flight dates/ }).click();
     await expect(page.locator('.toast')).toContainText('Trip dates set from flights: Mon 4 – Sat 9 Jan 2027');
     await expect(page.locator('.trip-dates-card .base-link-card__title')).toContainText('Mon 4 – Sat 9 Jan 2027');
     await expect(page.locator('.trip-date-card__match')).toHaveText('Matches your flights');
+    await expectNoAccessibilityViolations(page, 'Trip with matched flight dates');
 
     await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
     const arrival = page.locator('.day-plan--1 .day-flight--incoming');
@@ -736,6 +749,7 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     await expect(departure).toContainText('W6 1235');
     await expect(departure).toContainText('Departs 18:20');
     await expect(departure).toContainText('Warsaw Modlin Airport → Gdańsk Lech Wałęsa Airport (GDN)');
+    await expectNoAccessibilityViolations(page, 'Plan with flight callouts');
 
     // Shortening the trip flags the now-outside flight instead of silently hiding it.
     await page.locator('.trip-date-card').getByRole('button', { name: 'Edit dates' }).click();
@@ -744,6 +758,7 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     await datesDialog.getByRole('button', { name: 'Save dates' }).click();
     await expect(page.locator('.plan-flights-hint--outside')).toContainText('W6 1235 (Sat 9 Jan 2027)');
     await expect(page.locator('.day-plan')).toHaveCount(2);
+    await expectNoAccessibilityViolations(page, 'Plan with flight outside trip dates');
 });
 
 test('dialogs: Back closes instead of navigating, focus returns and mobile details keep actions visible', async ({
@@ -1159,14 +1174,7 @@ test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be pl
 
 test('accessibility: no automated WCAG A/AA violations on tabs or dialogs', async ({ page }) => {
     test.setTimeout(90_000);
-    const tags = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'];
-    const audit = async (label: string) => {
-        const results = await new AxeBuilder({ page }).withTags(tags).analyze();
-        const summary = results.violations.map(
-            violation => `${violation.id} (${violation.nodes.length}): ${violation.nodes[0]?.target.join(' ')}`
-        );
-        expect(summary, label).toEqual([]);
-    };
+    const audit = (label: string) => expectNoAccessibilityViolations(page, label);
 
     await page.goto('/');
     await page.waitForTimeout(700);

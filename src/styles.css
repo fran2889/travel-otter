@@ -2426,7 +2426,7 @@ ol {
 
 .day-flight__text small {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
 
