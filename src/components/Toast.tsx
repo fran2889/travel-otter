@@ -12,12 +12,9 @@ const DEFAULT_DURATION_MS = 4200;
 const ACTION_DURATION_MS = 7000;
 const MULTI_ACTION_DURATION_MS = 10_000;
 
-export function toastDurationMs(toast: Pick<ToastMessage, 'action' | 'durationMs'>): number {
-    return toast.durationMs ?? (toast.action ? ACTION_DURATION_MS : DEFAULT_DURATION_MS);
-}
-
-function toastDuration(toast: ToastMessage, actionCount: number): number {
+export function toastDurationMs(toast: Pick<ToastMessage, 'actions' | 'durationMs'>): number {
     if (toast.durationMs !== undefined) return toast.durationMs;
+    const actionCount = toast.actions?.length ?? 0;
     if (actionCount > 1) return MULTI_ACTION_DURATION_MS;
     return actionCount > 0 ? ACTION_DURATION_MS : DEFAULT_DURATION_MS;
 }
@@ -28,8 +25,8 @@ export function Toast({ toast, onDismiss }: ToastProps) {
     const paused = hovered || focused;
     const remainingRef = useRef(0);
 
-    const actions = toast ? (toast.actions ?? (toast.action ? [toast.action] : [])) : [];
-    const duration = toast ? toastDuration(toast, actions.length) : 0;
+    const actions = toast?.actions ?? [];
+    const duration = toast ? toastDurationMs(toast) : 0;
     const toastId = toast?.id ?? null;
 
     useEffect(() => {

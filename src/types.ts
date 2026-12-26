@@ -145,9 +145,6 @@ export interface ToastAction {
 export interface ToastMessage {
     id: number;
     text: string;
-    /** Single action kept for existing callers. */
-    action?: ToastAction;
-    /** Multiple actions; takes precedence over `action` when present. */
     actions?: ToastAction[];
     /** Keep the toast visible until the user acts or dismisses it. */
     persistent?: boolean;
