@@ -7,6 +7,7 @@ import type { City, CityMeta } from './cities/types';
 import { AppHeader } from './components/AppHeader';
 import { FlightDialog } from './components/FlightDialog';
 import { HotelDialog } from './components/HotelDialog';
+import { InstallPrompt } from './components/InstallPrompt';
 import { PlaceDetailDialog } from './components/PlaceDetailDialog';
 import { ScheduleDialog } from './components/ScheduleDialog';
 import { Toast } from './components/Toast';
@@ -22,8 +23,16 @@ import {
     sanitizeExchangeRate,
 } from './lib/currency';
 import { formatDayReference, formatTripDateRange, sanitizeTripDates } from './lib/dates';
-import { DIRECTION_LABELS, type FlightDraft, nextFlightId, sanitizeFlights, sortFlights } from './lib/flights';
+import {
+    DIRECTION_LABELS,
+    type FlightDraft,
+    nextFlightId,
+    sanitizeFlights,
+    sortFlights,
+    suggestTripDatesFromFlights,
+} from './lib/flights';
 import { reverseGeocode } from './lib/geocoding';
+import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
 import { isCuratedPlan, nextEntryId, sanitizeFavourites, sanitizeSchedule, sortSchedule } from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
@@ -46,13 +55,6 @@ import type {
     TripDates,
 } from './types';
 
-const INITIAL_FILTERS: ExploreFilters = {
-    category: 'all',
-    freeOnly: false,
-    favouritesOnly: false,
-    query: '',
-};
-
 // Leaflet, marker clustering and map logic load only when the Map tab is opened.
 const MapPage = lazy(async () => import('./pages/MapPage').then(module => ({ default: module.MapPage })));
 
@@ -62,6 +64,8 @@ interface GuideAppProps {
     cityMetas: CityMeta[];
     onSelectCity: (cityId: string) => void;
 }
+
+type ToastOptions = Pick<ToastMessage, 'persistent' | 'durationMs'>;
 
 function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const city = useCity();
@@ -89,7 +93,9 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         DEFAULT_EXCHANGE_RATE,
         sanitizeExchangeRate
     );
-    const [filters, setFilters] = useState<ExploreFilters>(INITIAL_FILTERS);
+    const [filters, setFilters] = useState<ExploreFilters>(DEFAULT_EXPLORE_FILTERS);
+    const [essentialsSection, setEssentialsSection] = useState<string | null>(null);
+    const [exploreSearchRequest, setExploreSearchRequest] = useState(0);
 
     const [detailPlaceId, setDetailPlaceId] = useState<string | null>(null);
     const [scheduleTargetId, setScheduleTargetId] = useState<string | null>(null);
@@ -107,9 +113,9 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const toastCounter = useRef(0);
     const pickSessionRef = useRef(0);
 
-    const showToast = useCallback((text: string, action?: ToastMessage['action'], persistent = false) => {
+    const showToast = useCallback((text: string, action?: ToastMessage['action'], options?: ToastOptions) => {
         toastCounter.current += 1;
-        setToast({ id: toastCounter.current, text, action, persistent });
+        setToast({ id: toastCounter.current, text, action, ...options });
     }, []);
 
     const dismissToast = useCallback(() => setToast(null), []);
@@ -119,10 +125,12 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     useEffect(() => {
         registerServiceWorker({
             onOfflineReady() {
-                showToast('Offline ready — this guide and your plan now work without a signal.');
+                showToast('Offline ready — this guide and your plan now work without a signal.', undefined, {
+                    durationMs: 2500,
+                });
             },
             onUpdateAvailable(reload) {
-                showToast('A new version is available.', { label: 'Reload', onClick: reload }, true);
+                showToast('A new version is available.', { label: 'Reload', onClick: reload }, { persistent: true });
             },
         });
     }, [showToast]);
@@ -155,6 +163,12 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const closeTripDatesDialog = useCallback(() => setTripDatesDialogOpen(false), []);
     const openDetails = useCallback((placeId: string) => setDetailPlaceId(placeId), []);
     const closeDetails = useCallback(() => setDetailPlaceId(null), []);
+    const clearEssentialsSection = useCallback(() => setEssentialsSection(null), []);
+    const openExploreSearch = useCallback(() => {
+        setExploreSearchRequest(request => request + 1);
+        navigate('explore');
+    }, [navigate]);
+    const handleExploreSearchHandled = useCallback(() => setExploreSearchRequest(0), []);
 
     const toggleFavourite = useCallback(
         (placeId: string) => {
@@ -188,7 +202,6 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     );
 
     const openSchedule = useCallback((placeId: string) => {
-        setDetailPlaceId(null);
         setScheduleTargetId(placeId);
     }, []);
 
@@ -214,6 +227,8 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 });
             }
             setScheduleTargetId(null);
+            // Return from the nested schedule dialog to the page so its toast action is reachable.
+            setDetailPlaceId(null);
         },
         [navigate, schedule, setSchedule, showToast, tripDates]
     );
@@ -265,6 +280,13 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
             previous ? { label: 'Undo', onClick: () => setTripDates(previous) } : undefined
         );
     }, [setTripDates, showToast, tripDates]);
+
+    const applyFlightDatesToTrip = useCallback(() => {
+        const suggestion = suggestTripDatesFromFlights(flights);
+        if (!suggestion) return;
+        setTripDates(suggestion);
+        showToast(`Trip dates set from flights: ${formatTripDateRange(suggestion.startDate, suggestion.endDate)}`);
+    }, [flights, setTripDates, showToast]);
 
     const saveHotel = useCallback(
         (nextHotel: Hotel) => {
@@ -414,10 +436,13 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     pickMode={pickHotelMode}
                     pinning={pinningHotel}
                     initialPlaceId={mapFocusId}
+                    filters={filters}
+                    onFiltersChange={setFilters}
                     onToggleFavourite={toggleFavourite}
                     onSchedule={openSchedule}
                     onOpenDetails={openDetails}
                     onOpenTrip={() => navigate('trip')}
+                    onOpenHotelDialog={openHotelDialog}
                     onCancelPick={cancelPickOnMap}
                     onPickCoordinate={(lat, lng) => {
                         void pickCoordinate(lat, lng);
@@ -434,6 +459,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onOpenHotelDialog={openHotelDialog}
                 onPickOnMap={startPickOnMap}
                 onEditTripDates={openTripDatesDialog}
+                onUseFlightDates={applyFlightDatesToTrip}
                 onAddFlight={direction => openFlightDialog(direction)}
                 onEditFlight={flight => openFlightDialog(flight.direction, flight.id)}
                 onRemoveFlight={removeFlight}
@@ -447,17 +473,26 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 schedule={schedule}
                 tripDates={tripDates}
                 hotel={hotel}
+                flights={flights}
                 currency={currency}
                 exchangeRate={exchangeRate}
                 onOpenSchedule={openSchedule}
                 onRemoveEntry={removeEntry}
                 onResetPlan={resetPlan}
                 onOpenDetails={openDetails}
+                onExploreSearch={openExploreSearch}
                 navigate={navigate}
             />
         );
     } else if (tab === 'essentials') {
-        page = <EssentialsPage currency={currency} exchangeRate={exchangeRate} />;
+        page = (
+            <EssentialsPage
+                currency={currency}
+                exchangeRate={exchangeRate}
+                focusSection={essentialsSection}
+                onFocusSectionHandled={clearEssentialsSection}
+            />
+        );
     } else {
         page = (
             <ExplorePage
@@ -470,6 +505,8 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 exchangeRate={exchangeRate}
                 filters={filters}
                 onFiltersChange={setFilters}
+                focusSearchRequest={exploreSearchRequest}
+                onFocusSearchHandled={handleExploreSearchHandled}
                 onToggleFavourite={toggleFavourite}
                 onSchedule={openSchedule}
                 onOpenDetails={openDetails}
@@ -511,10 +548,18 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                     <p className="site-footer__meta">
                         Prices &amp; hours checked December 2026 · App v{APP_VERSION} · Map data © OpenStreetMap
                         contributors ·{' '}
-                        <button type="button" className="footer-link" onClick={() => navigate('essentials')}>
+                        <button
+                            type="button"
+                            className="footer-link"
+                            onClick={() => {
+                                setEssentialsSection('sources-heading');
+                                navigate('essentials');
+                            }}
+                        >
                             Sources &amp; verification
                         </button>
                     </p>
+                    <InstallPrompt />
                 </div>
             </footer>
 
@@ -573,6 +618,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 <FlightDialog
                     key={`${flightDialog.flightId ?? 'new'}-${flightDialog.direction}`}
                     initialDirection={flightDialog.direction}
+                    tripDates={tripDates}
                     flight={editingFlight}
                     onClose={closeFlightDialog}
                     onSave={saveFlight}

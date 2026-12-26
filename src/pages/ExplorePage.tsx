@@ -8,22 +8,23 @@ import {
     Coins,
     Footprints,
     Heart,
+    Info,
     Luggage,
     MapPin,
     Plane,
-    Search,
     SearchX,
     X,
 } from 'lucide-react';
-import { type CSSProperties, type MouseEvent, useMemo } from 'react';
+import { type CSSProperties, type FormEvent, type MouseEvent, useEffect, useMemo } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { PlaceCard } from '../components/PlaceCard';
+import { SearchField } from '../components/SearchField';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { CATEGORY_LABELS, CATEGORY_LIST } from '../lib/categories';
-import { convertMoneyText } from '../lib/currency';
-import { normalizeSearchText, pluralize } from '../lib/format';
+import { CATEGORY_LIST } from '../lib/categories';
+import { pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
+import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import { cityStorageKeys } from '../lib/storage';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
 
@@ -37,12 +38,24 @@ interface ExplorePageProps {
     exchangeRate: ExchangeRate;
     filters: ExploreFilters;
     onFiltersChange: (next: ExploreFilters) => void;
+    focusSearchRequest: number;
+    onFocusSearchHandled: () => void;
     onToggleFavourite: (placeId: string) => void;
     onSchedule: (placeId: string) => void;
     onOpenDetails: (placeId: string) => void;
     onOpenTripDatesDialog: () => void;
     onOpenHotelDialog: () => void;
     navigate: (tab: TabId) => void;
+}
+
+function showShortlist(focusSearch = false) {
+    const target = document.querySelector('.explore-page .filter-bar');
+    if (!target) return;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    if (focusSearch) {
+        document.getElementById('place-search')?.focus({ preventScroll: true });
+    }
 }
 
 export function ExplorePage({
@@ -55,6 +68,8 @@ export function ExplorePage({
     exchangeRate,
     filters,
     onFiltersChange,
+    focusSearchRequest,
+    onFocusSearchHandled,
     onToggleFavourite,
     onSchedule,
     onOpenDetails,
@@ -81,49 +96,34 @@ export function ExplorePage({
     const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
     const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
 
-    const filteredPlaces = useMemo(() => {
-        const query = normalizeSearchText(filters.query.trim());
-        return places.filter(place => {
-            if (filters.category !== 'all' && place.category !== filters.category) return false;
-            if (filters.freeOnly && place.minCost !== 0) return false;
-            if (filters.favouritesOnly && !favouriteSet.has(place.id)) return false;
-            if (query) {
-                const haystack = normalizeSearchText(
-                    [
-                        place.name,
-                        place.area,
-                        place.summary,
-                        place.why,
-                        place.tip,
-                        place.tags.join(' '),
-                        place.address,
-                        place.hours,
-                        place.eventDate ?? '',
-                        place.eventSchedule?.map(slot => `${slot.time} ${slot.label}`).join(' ') ?? '',
-                        CATEGORY_LABELS[place.category],
-                        place.costLabel,
-                        convertMoneyText(place.costLabel, currency, exchangeRate),
-                    ].join(' ')
-                );
-                if (!haystack.includes(query)) return false;
-            }
-            return true;
-        });
-    }, [filters, favouriteSet, currency, exchangeRate, places]);
+    const filteredPlaces = useMemo(
+        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, currency, exchangeRate }),
+        [filters, favouriteSet, currency, exchangeRate, places]
+    );
 
-    const activeFilterCount =
-        (filters.category !== 'all' ? 1 : 0) +
-        (filters.freeOnly ? 1 : 0) +
-        (filters.favouritesOnly ? 1 : 0) +
-        (filters.query.trim() ? 1 : 0);
+    const activeFilterCount = countActiveFilters(filters);
 
     const patchFilters = (patch: Partial<ExploreFilters>) => {
         onFiltersChange({ ...filters, ...patch });
     };
 
     const clearFilters = () => {
-        onFiltersChange({ category: 'all', freeOnly: false, favouritesOnly: false, query: '' });
+        onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
     };
+
+    const handleHeroSearch = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        showShortlist(true);
+    };
+
+    useEffect(() => {
+        if (focusSearchRequest === 0) return undefined;
+        const timer = window.setTimeout(() => {
+            showShortlist(true);
+            onFocusSearchHandled();
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [focusSearchRequest, onFocusSearchHandled]);
 
     const goToPlan = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault();
@@ -142,6 +142,23 @@ export function ExplorePage({
                         {city.name}, <em>up close.</em>
                     </h1>
                     <p className="hero__lede">{city.copy.heroLede}</p>
+                    <form
+                        className="hero-search"
+                        role="search"
+                        aria-label="Search the guide"
+                        onSubmit={handleHeroSearch}
+                    >
+                        <SearchField
+                            id="hero-search-input"
+                            value={filters.query}
+                            onChange={query => patchFilters({ query })}
+                            ariaLabel="Search the guide"
+                            clearLabel="Clear guide search"
+                        />
+                        <button type="submit" className="btn btn--primary">
+                            Search
+                        </button>
+                    </form>
                     <div className="hero__actions">
                         {!hasTripDates ? (
                             <button type="button" className="btn btn--primary btn--lg" onClick={onOpenTripDatesDialog}>
@@ -183,7 +200,7 @@ export function ExplorePage({
                     <HeroArt label={city.heroArtAlt} />
                     <div className="hero__stamp" aria-hidden="true">
                         <div>
-                            <strong>City</strong>
+                            <strong>{city.name}</strong>
                             <span>field guide</span>
                         </div>
                     </div>
@@ -340,28 +357,13 @@ export function ExplorePage({
 
                 <div className="filter-bar" role="search" aria-label="Filter places">
                     <div className="filter-bar__row">
-                        <div className="search-field">
-                            <Search size={18} aria-hidden="true" />
-                            <input
-                                id="place-search"
-                                type="search"
-                                value={filters.query}
-                                onChange={event => patchFilters({ query: event.target.value })}
-                                placeholder="Search places, food, free days…"
-                                aria-label="Search places"
-                                autoComplete="off"
-                            />
-                            {filters.query ? (
-                                <button
-                                    type="button"
-                                    className="search-field__clear"
-                                    onClick={() => patchFilters({ query: '' })}
-                                    aria-label="Clear search"
-                                >
-                                    <X size={15} aria-hidden="true" />
-                                </button>
-                            ) : null}
-                        </div>
+                        <SearchField
+                            id="place-search"
+                            value={filters.query}
+                            onChange={query => patchFilters({ query })}
+                            ariaLabel="Search places"
+                            clearLabel="Clear search"
+                        />
 
                         <div className="filter-bar__toggles">
                             <button
@@ -371,7 +373,7 @@ export function ExplorePage({
                                 onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
                             >
                                 <Coins size={15} aria-hidden="true" />
-                                Free entry
+                                Free or free-day
                             </button>
                             <button
                                 type="button"
@@ -427,6 +429,14 @@ export function ExplorePage({
                         </p>
                     </div>
                 </div>
+
+                <p className="filter-note">
+                    <Info size={14} aria-hidden="true" />
+                    <span>
+                        “Free or free-day” includes places that are free only on certain weekdays or pay-what-you-wish —
+                        check the badge before you go.
+                    </span>
+                </p>
 
                 {filteredPlaces.length > 0 ? (
                     <div className="places-grid">
