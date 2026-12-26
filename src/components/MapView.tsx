@@ -108,7 +108,6 @@ export function MapView({
     const hotelLayerRef = useRef<L.LayerGroup | null>(null);
     const hotelMarkerRef = useRef<L.Marker | null>(null);
     const pendingLayerRef = useRef<L.LayerGroup | null>(null);
-    const pendingMarkerRef = useRef<L.Marker | null>(null);
     const lastFlownIdRef = useRef<string | null>(null);
     const didInitialFitRef = useRef(false);
     const [tileIssue, setTileIssue] = useState(false);
@@ -184,7 +183,6 @@ export function MapView({
             hotelLayerRef.current = null;
             hotelMarkerRef.current = null;
             pendingLayerRef.current = null;
-            pendingMarkerRef.current = null;
             lastFlownIdRef.current = null;
             didInitialFitRef.current = false;
         };
@@ -290,7 +288,6 @@ export function MapView({
         const layer = pendingLayerRef.current;
         if (!layer) return;
         layer.clearLayers();
-        pendingMarkerRef.current = null;
         if (!pendingPick) return;
 
         const marker = L.marker([pendingPick.lat, pendingPick.lng], {
@@ -300,7 +297,6 @@ export function MapView({
             zIndexOffset: 1100,
         });
         marker.addTo(layer);
-        pendingMarkerRef.current = marker;
     }, [pendingPick]);
 
     // Fly to a newly selected place (unless we are currently picking a hotel).
