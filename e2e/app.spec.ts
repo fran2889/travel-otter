@@ -747,10 +747,15 @@ test('trip: hotel search, door-to-door estimates, map pick and persistence', asy
     await expect(page.locator('.pick-banner')).toHaveCount(0);
 
     await expect.poll(() => page.locator('.map-marker').count()).toBeGreaterThan(0);
-    let mapBox = await page.locator('.map-canvas').boundingBox();
-    expect(mapBox).not.toBeNull();
-    if (mapBox) {
-        await page.mouse.click(mapBox.x + mapBox.width * 0.62, mapBox.y + mapBox.height * 0.42);
+
+    // Pick-mode clicks pass through existing markers, including the hotel pin.
+    const hotelMarkerBox = await page.locator('.map-pin--hotel').boundingBox();
+    expect(hotelMarkerBox).not.toBeNull();
+    if (hotelMarkerBox) {
+        await page.mouse.click(
+            hotelMarkerBox.x + hotelMarkerBox.width / 2,
+            hotelMarkerBox.y + hotelMarkerBox.height / 2
+        );
     }
 
     // The first click only places a temporary pin; the existing hotel is untouched until confirmed.
@@ -767,7 +772,7 @@ test('trip: hotel search, door-to-door estimates, map pick and persistence', asy
     await expect(page.locator('.map-pin--pending')).toHaveCount(0);
     await expect(pickPanel).toContainText('Drop your hotel pin');
 
-    mapBox = await page.locator('.map-canvas').boundingBox();
+    const mapBox = await page.locator('.map-canvas').boundingBox();
     if (mapBox) {
         await page.mouse.click(mapBox.x + mapBox.width * 0.62, mapBox.y + mapBox.height * 0.42);
     }
@@ -789,9 +794,9 @@ test('trip: hotel search, door-to-door estimates, map pick and persistence', asy
     await page.locator('.trip-panel .hotel-card').getByRole('button', { name: 'Change hotel' }).click();
     await page.getByRole('dialog', { name: 'Pin your hotel' }).getByRole('button', { name: 'Pick on map' }).click();
     await expect(pickPanel).toBeVisible();
-    mapBox = await page.locator('.map-canvas').boundingBox();
-    if (mapBox) {
-        await page.mouse.click(mapBox.x + mapBox.width * 0.5, mapBox.y + mapBox.height * 0.5);
+    const cancelMapBox = await page.locator('.map-canvas').boundingBox();
+    if (cancelMapBox) {
+        await page.mouse.click(cancelMapBox.x + cancelMapBox.width * 0.5, cancelMapBox.y + cancelMapBox.height * 0.5);
     }
     await expect(page.locator('.map-pin--pending')).toHaveCount(1);
     await pickPanel.getByRole('button', { name: 'Cancel' }).click();
