@@ -2121,6 +2121,7 @@ test('install prompt: offers app install, handles acceptance and remembers dismi
     await expect(installCard).toHaveCount(0);
 
     await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     await emitInstallPrompt(page);
     await expect(installCard).toContainText('Install Warsaw Otter');
     await installCard.getByRole('button', { name: 'Dismiss install prompt' }).click();
@@ -2128,6 +2129,7 @@ test('install prompt: offers app install, handles acceptance and remembers dismi
     expect(await readStorage<boolean>(page, STORAGE.installDismissed)).toBe(true);
 
     await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     await emitInstallPrompt(page);
     await expect(page.locator('.install-card')).toHaveCount(0);
 });
