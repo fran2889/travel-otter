@@ -226,7 +226,7 @@ export function PlanPage({
                         see arrivals and departures on the matching day.
                     </span>
                     <button type="button" className="text-link" onClick={() => navigate('trip')}>
-                        Set dates
+                        Set dates in Trip
                     </button>
                 </div>
             ) : null}

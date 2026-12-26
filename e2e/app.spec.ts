@@ -984,10 +984,13 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
     });
 
     await page.goto('/#/warsaw/plan');
-    await expect(page.locator('.plan-flights-hint')).toContainText('You have 2 saved flights');
+    const flightsHint = page.locator('.plan-flights-hint');
+    await expect(flightsHint).toContainText('You have 2 saved flights');
     await expectNoAccessibilityViolations(page, 'Plan with saved flights hint');
+    await flightsHint.getByRole('button', { name: 'Set dates in Trip' }).click();
+    await expect(page).toHaveURL(/#\/warsaw\/trip$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trip details');
 
-    await page.goto('/#/warsaw/trip');
     await expect(page.locator('.flight-card')).toHaveCount(2);
     await expectNoAccessibilityViolations(page, 'Trip with flight date suggestion');
     await page.getByRole('button', { name: /Use flight dates/ }).click();
