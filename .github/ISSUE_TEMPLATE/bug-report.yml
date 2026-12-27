@@ -7,8 +7,7 @@ body:
           value: |
               Before submitting, check the
               [troubleshooting section](https://github.com/fran2889/warsaw-otter#troubleshooting)
-              first. Offline map tiles and live hotel search are expected to need
-              a connection the first time.
+              first.
 
               Confirm you are on the
               [latest release](https://github.com/fran2889/warsaw-otter/releases/latest)
