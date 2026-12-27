@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-    - name: Known limits
-      url: https://github.com/fran2889/warsaw-otter#known-limits
-      about: Local-only data, map and hotel search connectivity, and other known limits.
+    - name: Troubleshooting
+      url: https://github.com/fran2889/warsaw-otter#troubleshooting
+      about: Local-only data, map and hotel search connectivity, and other common fixes.
     - name: Report a security vulnerability
       url: https://github.com/fran2889/warsaw-otter/security/advisories/new
       about: Report vulnerabilities privately, not as public issues.
