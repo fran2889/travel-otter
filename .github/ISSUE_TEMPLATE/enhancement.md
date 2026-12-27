@@ -9,8 +9,8 @@ Shared title and body rules: CONTRIBUTING.md, Issue and PR titles and bodies.
 
 Say what is missing or wrong today, and why it matters. Do not restate the title.
 Scope: name the affected app area (Explore, map, plan, Trip tab, Essentials, or
-PWA content) or install mode (browser tab or installed PWA), not a file. Delete
-the section when none apply.
+content) or install mode (browser tab or installed PWA), not a file. Delete the
+section when none apply.
 
 Delete Open Questions when there are none.
 -->
