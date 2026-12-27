@@ -183,9 +183,10 @@ included at `.github/workflows/deploy.yml`.
    write permissions), then cut a release by merging the release-please PR (see
    [Releasing](#releasing)). Merging it creates the `vX.Y.Z` tag + draft GitHub
    Release, deploys that tag, then publishes the release.
-4. To roll back, run **Actions → Deploy to GitHub Pages → Run workflow** and
-   enter the previous release tag (for example `v1.2.3`). It re-verifies CI on
-   that tag and deploys it.
+4. To roll back, run **Actions → Deploy to GitHub Pages → Run workflow** from
+   `main` or the tag itself, and enter the previous release tag (for example
+   `v1.2.3`). It re-verifies CI on that tag and deploys it. The `github-pages`
+   environment allows deployments only from `main` and `v*` tags.
 5. Open the deployed URL shown by the workflow:
     - **Project site:** `https://<owner>.github.io/<repo>/` — the workflow
       passes `VITE_BASE_PATH=/<repo>/` automatically.
