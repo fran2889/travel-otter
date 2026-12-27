@@ -243,8 +243,9 @@ so release PRs trigger CI and releases can trigger follow-up work;
    `BREAKING CHANGE:` → major. `chore`, `docs`, `ci`, `build`, `test` and
    `style` commits do not trigger a release on their own. The PR updates
    `package.json`, `package-lock.json`, `CHANGELOG.md` and
-   `.release-please-manifest.json`. Because the manifest starts empty, the first
-   release is `0.1.0` and includes the existing history.
+   `.release-please-manifest.json`. The manifest is seeded with `0.0.0`, which
+   release-please treats as no prior release, and a `Release-As: 0.1.0` commit
+   footer pins the first release to `0.1.0` and includes the existing history.
 2. **Merge the release PR** — normal CI and branch protection apply. Merging it
    makes the push-to-`main` run create the `vX.Y.Z` tag (`force-tag-creation`
    ensures a tag exists even for drafts), verify the tag points at that merge

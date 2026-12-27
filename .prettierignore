@@ -3,3 +3,4 @@ coverage/
 test-results/
 playwright-report/
 src/data/airports.ts
+/CHANGELOG.md
