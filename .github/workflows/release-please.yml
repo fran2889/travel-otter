@@ -8,17 +8,18 @@ on:
 permissions:
     contents: read
 
+# Never cancel a release run halfway: a cancelled run can leave a tag with no
+# artifacts, which is the state this workflow is built to avoid.
 concurrency:
     group: release-please
     cancel-in-progress: false
 
 jobs:
-    release_please:
+    release-please:
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        outputs:
-            release_created: ${{ steps.release.outputs.release_created }}
-            tag_name: ${{ steps.release.outputs.tag_name }}
+        # A release build must not read a cache a pull request can write.
+        cache-mode: none
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -36,8 +37,8 @@ jobs:
               with:
                   token: ${{ steps.app-token.outputs.token }}
 
-            # release_created is true only in the creating run; the draft tag
-            # must name the release PR merge commit that triggered this run.
+            # release_created is true only in the creating run; the tag must
+            # name this commit.
             - name: Verify the release commit
               if: ${{ steps.release.outputs.release_created }}
               env:
@@ -48,31 +49,62 @@ jobs:
                       exit 1
                   fi
 
-    deploy:
-        needs: release_please
-        if: ${{ needs.release_please.outputs.release_created == 'true' }}
-        uses: $/.github/workflows/deploy.yml
-        with:
-            tag: ${{ needs.release_please.outputs.tag_name }}
-        permissions:
-            contents: read
-            pages: write
-            id-token: write
+            - uses: $/.github/actions/setup
+              if: ${{ steps.release.outputs.release_created }}
 
-    publish:
-        needs: [release_please, deploy]
-        if: ${{ needs.release_please.outputs.release_created == 'true' }}
-        runs-on: ubuntu-latest
-        timeout-minutes: 5
-        steps:
-            - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-              id: app-token
-              with:
-                  client-id: ${{ secrets.RELEASE_APP_ID }}
-                  private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-                  permission-contents: write
-            - name: Publish Release
+            - name: Verify tag matches package version
+              if: ${{ steps.release.outputs.release_created }}
+              shell: bash
               env:
-                  TAG: ${{ needs.release_please.outputs.tag_name }}
+                  TAG: ${{ steps.release.outputs.tag_name }}
+              run: |
+                  version="$(node -p "require('./package.json').version")"
+                  if [ "${TAG}" != "v${version}" ]; then
+                    echo "::error::Tag ${TAG} does not match package.json version v${version}"
+                    exit 1
+                  fi
+
+            - name: Compute Pages base path
+              id: base
+              if: ${{ steps.release.outputs.release_created }}
+              shell: bash
+              run: |
+                  repo_name="${GITHUB_REPOSITORY#*/}"
+                  owner="${GITHUB_REPOSITORY_OWNER}"
+                  if [ "${repo_name,,}" = "${owner,,}.github.io" ]; then
+                      echo "path=/" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "path=/${repo_name}/" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Build
+              if: ${{ steps.release.outputs.release_created }}
+              env:
+                  # Project sites deploy under /<repo>/. For a user site (<owner>.github.io) the
+                  # computed path is /. With a custom domain, set a repository variable
+                  # VITE_BASE_PATH=/ to override (Settings → Secrets and variables → Actions → Variables).
+                  VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || steps.base.outputs.path }}
+              run: npm run build
+
+            - name: Package Pages artifact
+              if: ${{ steps.release.outputs.release_created }}
+              env:
+                  TAG: ${{ steps.release.outputs.tag_name }}
+              run: |
+                  archive="${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
+                  (cd dist && zip -r -q "$archive" .)
+                  test -s "$archive"
+
+            - name: Upload to Release
+              if: ${{ steps.release.outputs.release_created }}
+              run: gh release upload "$TAG" "${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
+              env:
+                  TAG: ${{ steps.release.outputs.tag_name }}
                   GH_TOKEN: ${{ steps.app-token.outputs.token }}
+
+            - name: Publish Release
+              if: ${{ steps.release.outputs.release_created }}
               run: gh release edit "$TAG" --draft=false
+              env:
+                  TAG: ${{ steps.release.outputs.tag_name }}
+                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
