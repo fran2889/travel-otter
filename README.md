@@ -208,7 +208,7 @@ How it works:
   logo uses `import.meta.env.BASE_URL`; Workbox precaches assets relative to the
   service-worker scope.
 - `package.json`'s `version` is injected at build time as `__APP_VERSION__` and
-  displayed in the footer. Release Please refuses a tag that does not match
+  displayed in the footer. The release workflow fails if the tag does not match
   `v<package.json version>`.
 - On release creation, `release-please.yml` runs `npm run build` and packages
   the static `dist/` output as `warsaw-otter-<tag>-pages.zip`, attached to the
@@ -254,7 +254,8 @@ so release PRs trigger CI and the release workflow can upload artifacts;
    makes the push-to-`main` run create the `vX.Y.Z` tag (`force-tag-creation`
    ensures a tag exists even for drafts), verify the tag points at that merge
    commit, build the site, upload `warsaw-otter-<tag>-pages.zip` to the release,
-   and publish the GitHub Release.
+   and publish the GitHub Release. If the release build fails, see
+   [Recovering a failed release build](#recovering-a-failed-release-build).
 3. **Publish to Pages** — this is a separate manual workflow. Run **Actions →
    Publish to Pages → Run workflow** from `main` with the release tag. It
    downloads the release's Pages zip and deploys it. Releases do not deploy
@@ -264,6 +265,35 @@ Manual rollback: run **Actions → Publish to Pages → Run workflow** with a
 previous release tag (for example `v0.1.0`). It deploys that release's attached
 Pages artifact. **Release Please** itself runs on pushes to `main`; there is no
 manual bump workflow.
+
+### Recovering a failed release build
+
+A failed `Release Please` run is not retried. The build steps only run when
+release-please creates a release in that run, so a re-run after the draft
+already exists does not rebuild its assets or repair the draft. If the first run
+failed before release-please created the draft, a re-run can still create it and
+build the assets.
+
+If the run fails before the release is published, the draft can be left with
+missing or partial assets. Roll forward instead:
+
+1. Delete only the draft GitHub Release: `gh release delete vX.Y.Z --yes`. Do
+   not pass `--cleanup-tag`.
+2. Fix the problem on `main` with a commit that increments the release-please
+   version; a commit that does not bump it will not open the next release PR.
+   See
+   [release-please: releasable units](https://github.com/googleapis/release-please#release-please-bot-does-not-create-a-release-pr-why).
+3. Merge the next release PR when it appears. It bumps to the next version.
+
+The release-please config sets `force-tag-creation`, so the tag exists while the
+release is a draft. Keep that tag: release-please uses it to find the previous
+release
+([how release-please determines the previous release](https://github.com/googleapis/release-please/blob/main/docs/troubleshooting.md#how-does-release-please-determine-the-previous-release)),
+so the next release covers only newer commits.
+
+If the build and asset upload succeeded and only the final publish failed, the
+assets are already attached. Publish the draft from the Releases page, or run
+`gh release edit vX.Y.Z --draft=false`, instead of rolling forward.
 
 ### Versioning rules
 
