@@ -93,7 +93,7 @@ jobs:
                   (cd dist && zip -r -q "$archive" .)
                   test -s "$archive"
 
-            - name: Upload to release
+            - name: Upload to Release
               if: ${{ steps.release.outputs.release_created }}
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
