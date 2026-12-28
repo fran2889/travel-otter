@@ -173,7 +173,7 @@ npm run screenshots  # regenerate the manifest install-prompt screenshots
 Yes — GitHub Pages works well for this app: it serves static files over HTTPS
 (so the service worker, install prompt, offline cache and geolocation all work),
 and hash routing means no SPA rewrite/404 fallback is needed. A workflow is
-included at `.github/workflows/deploy.yml`.
+included at `.github/workflows/publish-to-pages.yml`.
 
 1. Push the repo to GitHub with `main` as the default branch.
 2. In the repository, open **Settings → Pages → Build and deployment** and set
@@ -181,13 +181,16 @@ included at `.github/workflows/deploy.yml`.
 3. Configure the GitHub App secrets `RELEASE_APP_ID` and
    `RELEASE_APP_PRIVATE_KEY` (the app needs contents, issues and pull requests
    write permissions), then cut a release by merging the release-please PR (see
-   [Releasing](#releasing)). Merging it creates the `vX.Y.Z` tag + draft GitHub
-   Release, deploys that tag, then publishes the release.
-4. To roll back, run **Actions → Deploy to GitHub Pages → Run workflow** from
-   `main` or the tag itself, and enter the previous release tag (for example
-   `v1.2.3`). It re-verifies CI on that tag and deploys it. The `github-pages`
-   environment allows deployments only from `main` and `v*` tags.
-5. Open the deployed URL shown by the workflow:
+   [Releasing](#releasing)). Merging it creates the `vX.Y.Z` tag and GitHub
+   Release with a `warsaw-otter-vX.Y.Z-pages.zip` asset attached.
+4. Run **Actions → Publish to Pages → Run workflow** from `main` and enter the
+   release tag (for example `v0.1.0`). The workflow downloads that release asset
+   and deploys it to GitHub Pages without rebuilding.
+5. To roll back, run **Actions → Publish to Pages → Run workflow** with an older
+   published release tag (for example `v1.2.3`). It deploys that release asset.
+   The `github-pages` environment allows deployments only from `main` and `v*`
+   tags.
+6. Open the deployed URL shown by the workflow:
     - **Project site:** `https://<owner>.github.io/<repo>/` — the workflow
       passes `VITE_BASE_PATH=/<repo>/` automatically.
     - **User/org site:** `https://<owner>.github.io/` — if the repo is named
@@ -205,14 +208,14 @@ How it works:
   logo uses `import.meta.env.BASE_URL`; Workbox precaches assets relative to the
   service-worker scope.
 - `package.json`'s `version` is injected at build time as `__APP_VERSION__` and
-  displayed in the footer. The deploy workflow refuses a tag that does not match
+  displayed in the footer. The release workflow fails if the tag does not match
   `v<package.json version>`.
-- `npm run build` writes a static `dist/`; the workflow uploads it with
-  `actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`.
-- Deploys only run from a verified release tag, never directly from an
-  unreviewed push. The release-please and deploy workflows call `ci.yml` as a
-  reusable workflow so the full check suite runs on the exact commit being
-  shipped.
+- On release creation, `release-please.yml` runs `npm run build` and packages
+  the static `dist/` output as `warsaw-otter-<tag>-pages.zip`, attached to the
+  GitHub Release.
+- `Publish to Pages` only downloads that release asset, uploads it with
+  `actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`. It
+  never rebuilds the app, and releases never deploy automatically.
 
 To test a project-site build locally (for example if your repo will be called
 `warsaw-otter`):
@@ -235,7 +238,7 @@ Releases are automated with
 `.release-please-manifest.json`) on pushes to `main`. The repository needs a
 GitHub App (secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`) with
 contents, issues and pull requests write permissions. The app token is required
-so release PRs trigger CI and releases can trigger follow-up work;
+so release PRs trigger CI and the release workflow can upload artifacts;
 `GITHUB_TOKEN` alone would not.
 
 1. **Release PR** — on every push to `main`, release-please opens or updates a
@@ -250,20 +253,47 @@ so release PRs trigger CI and releases can trigger follow-up work;
 2. **Merge the release PR** — normal CI and branch protection apply. Merging it
    makes the push-to-`main` run create the `vX.Y.Z` tag (`force-tag-creation`
    ensures a tag exists even for drafts), verify the tag points at that merge
-   commit, and create a **draft** GitHub Release. Drafts stay unpublished until
-   deployment succeeds, so a failed deploy never looks shipped.
-3. **Deploy** — the same workflow calls `deploy.yml` for that tag. Deploy
-   re-runs `ci.yml` on the tag, checks that the tag equals
-   `v<package.json version>`, builds with the version injected and deploys
-   GitHub Pages.
-4. **Publish** — only after deploy succeeds does the workflow publish the draft
-   GitHub Release. If deploy fails, the release stays a draft and deployment can
-   be retried or rolled back.
+   commit, build the site, upload `warsaw-otter-<tag>-pages.zip` to the release,
+   and publish the GitHub Release. If the release build fails, see
+   [Recovering a failed release build](#recovering-a-failed-release-build).
+3. **Publish to Pages** — this is a separate manual workflow. Run **Actions →
+   Publish to Pages → Run workflow** from `main` with the release tag. It
+   downloads the release's Pages zip and deploys it. Releases do not deploy
+   automatically.
 
-Manual rollback: run **Actions → Deploy to GitHub Pages → Run workflow** with a
-previous release tag (for example `v0.1.0`). It re-verifies CI on that tag and
-deploys it. **Release Please** itself runs on pushes to `main`; there is no
+Manual rollback: run **Actions → Publish to Pages → Run workflow** with a
+previous release tag (for example `v0.1.0`). It deploys that release's attached
+Pages artifact. **Release Please** itself runs on pushes to `main`; there is no
 manual bump workflow.
+
+### Recovering a failed release build
+
+A failed `Release Please` run is not retried. The build steps only run when
+release-please creates a release in that run, so a re-run after the draft
+already exists does not rebuild its assets or repair the draft. If the first run
+failed before release-please created the draft, a re-run can still create it and
+build the assets.
+
+If the run fails before the release is published, the draft can be left with
+missing or partial assets. Roll forward instead:
+
+1. Delete only the draft GitHub Release: `gh release delete vX.Y.Z --yes`. Do
+   not pass `--cleanup-tag`.
+2. Fix the problem on `main` with a commit that increments the release-please
+   version; a commit that does not bump it will not open the next release PR.
+   See
+   [release-please: releasable units](https://github.com/googleapis/release-please#release-please-bot-does-not-create-a-release-pr-why).
+3. Merge the next release PR when it appears. It bumps to the next version.
+
+The release-please config sets `force-tag-creation`, so the tag exists while the
+release is a draft. Keep that tag: release-please uses it to find the previous
+release
+([how release-please determines the previous release](https://github.com/googleapis/release-please/blob/main/docs/troubleshooting.md#how-does-release-please-determine-the-previous-release)),
+so the next release covers only newer commits.
+
+If the build and asset upload succeeded and only the final publish failed, the
+assets are already attached. Publish the draft from the Releases page, or run
+`gh release edit vX.Y.Z --draft=false`, instead of rolling forward.
 
 ### Versioning rules
 

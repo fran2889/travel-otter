@@ -1,0 +1,76 @@
+name: Publish to Pages
+
+on:
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: 'Release tag to publish (e.g. v1.0.0)'
+                required: true
+                type: string
+
+permissions:
+    contents: read
+
+concurrency:
+    group: pages-publish
+    cancel-in-progress: false
+
+jobs:
+    # One gate for the deployment: a bad tag must stop the run before any job
+    # can reach the Pages credentials.
+    verify-release:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Validate release tag format
+              env:
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "Invalid tag: '$TAG'." >&2
+                      echo "Expected vMAJOR.MINOR.PATCH, for example v1.0.0." >&2
+                      exit 1
+                  fi
+
+    publish-pages:
+        needs: verify-release
+        runs-on: ubuntu-latest
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        steps:
+            - name: Download Pages artifact from release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_REPO: ${{ github.repository }}
+                  TAG: ${{ inputs.tag }}
+              run: |
+                  mkdir -p "$RUNNER_TEMP/release" site
+                  if ! gh release download "$TAG" \
+                      --pattern "warsaw-otter-${TAG}-pages.zip" \
+                      --dir "$RUNNER_TEMP/release"; then
+                      echo "Could not download warsaw-otter-${TAG}-pages.zip from the published $TAG release." >&2
+                      exit 1
+                  fi
+                  unzip -q "$RUNNER_TEMP/release/warsaw-otter-${TAG}-pages.zip" -d site
+                  if [ ! -s site/index.html ]; then
+                      echo "Release artifact warsaw-otter-${TAG}-pages.zip does not contain index.html." >&2
+                      exit 1
+                  fi
+
+            - name: Configure Pages
+              uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+
+            - name: Upload Pages artifact
+              uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+              with:
+                  path: site
+
+            - name: Deploy to GitHub Pages
+              id: deployment
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
