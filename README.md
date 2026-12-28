@@ -184,12 +184,12 @@ included at `.github/workflows/publish-to-pages.yml`.
    [Releasing](#releasing)). Merging it creates the `vX.Y.Z` tag and GitHub
    Release with a `warsaw-otter-vX.Y.Z-pages.zip` asset attached.
 4. Run **Actions → Publish to Pages → Run workflow** from `main` and enter the
-   release tag (for example `v0.1.0`). The workflow downloads that release
-   asset and deploys it to GitHub Pages without rebuilding.
-5. To roll back, run **Actions → Publish to Pages → Run workflow** with an
-   older published release tag (for example `v1.2.3`). It deploys that release
-   asset. The `github-pages` environment allows deployments only from `main`
-   and `v*` tags.
+   release tag (for example `v0.1.0`). The workflow downloads that release asset
+   and deploys it to GitHub Pages without rebuilding.
+5. To roll back, run **Actions → Publish to Pages → Run workflow** with an older
+   published release tag (for example `v1.2.3`). It deploys that release asset.
+   The `github-pages` environment allows deployments only from `main` and `v*`
+   tags.
 6. Open the deployed URL shown by the workflow:
     - **Project site:** `https://<owner>.github.io/<repo>/` — the workflow
       passes `VITE_BASE_PATH=/<repo>/` automatically.
@@ -214,8 +214,8 @@ How it works:
   the static `dist/` output as `warsaw-otter-<tag>-pages.zip`, attached to the
   GitHub Release.
 - `Publish to Pages` only downloads that release asset, uploads it with
-  `actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`.
-  It never rebuilds the app, and releases never deploy automatically.
+  `actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`. It
+  never rebuilds the app, and releases never deploy automatically.
 
 To test a project-site build locally (for example if your repo will be called
 `warsaw-otter`):
@@ -238,7 +238,7 @@ Releases are automated with
 `.release-please-manifest.json`) on pushes to `main`. The repository needs a
 GitHub App (secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`) with
 contents, issues and pull requests write permissions. The app token is required
-so release PRs trigger CI and releases can trigger follow-up work;
+so release PRs trigger CI and the release workflow can upload artifacts;
 `GITHUB_TOKEN` alone would not.
 
 1. **Release PR** — on every push to `main`, release-please opens or updates a
