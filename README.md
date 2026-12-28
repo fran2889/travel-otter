@@ -631,7 +631,7 @@ weekend.
 - When adding a new place, check that coordinates are accurate: the map is ©
   OpenStreetMap contributors (ODbL).
 
-## Known limits
+## Troubleshooting
 
 - Data is local to one browser/device (no account or sync).
 - One schedule entry per place. Trip dates are optional: without them the plan

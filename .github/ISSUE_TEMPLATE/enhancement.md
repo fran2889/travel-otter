@@ -5,16 +5,19 @@ labels: enhancement
 ---
 
 <!--
+Shared title and body rules: CONTRIBUTING.md, Issue and PR titles and bodies.
+
 Say what is missing or wrong today, and why it matters. Do not restate the title.
-Scope: name the part of the guide or app the change touches (Explore, map, plan,
-Trip tab, Essentials, PWA, or content) and how you use the app (browser tab or
-installed PWA). Delete the section when none apply.
+Scope: name the affected app area (Explore, map, plan, Trip tab, Essentials, or
+content) or install mode (browser tab or installed PWA). Delete the
+section when none apply.
+
 Delete Open Questions when there are none.
 -->
 
 ## Description
 
-## Scope
+## Scope: app area or install mode
 
 ## Requirements
 

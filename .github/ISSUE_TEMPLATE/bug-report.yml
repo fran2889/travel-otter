@@ -5,13 +5,14 @@ body:
     - type: markdown
       attributes:
           value: |
-              Before submitting, check the [Known limits](https://github.com/fran2889/warsaw-otter#known-limits)
-              section first. Offline map tiles and live hotel search are expected to need a connection
-              the first time.
+              Before submitting, check the
+              [troubleshooting section](https://github.com/fran2889/warsaw-otter#troubleshooting)
+              first.
 
-              If you are reporting a security vulnerability, use the
-              [private report link](https://github.com/fran2889/warsaw-otter/security/advisories/new)
-              instead of opening a public issue.
+              Confirm you are on the
+              [latest release](https://github.com/fran2889/warsaw-otter/releases/latest)
+              and that this is not a
+              [known issue](https://github.com/fran2889/warsaw-otter/issues).
     - type: textarea
       id: description
       attributes:
