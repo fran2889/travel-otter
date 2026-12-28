@@ -16,6 +16,8 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
+    # One gate for the deployment: a bad tag must stop the run before any job
+    # can reach the Pages credentials.
     verify-release:
         runs-on: ubuntu-latest
         timeout-minutes: 5
@@ -42,7 +44,7 @@ jobs:
             pages: write
             id-token: write
         steps:
-            - name: Download release artifact
+            - name: Download Pages artifact from release
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   GH_REPO: ${{ github.repository }}

@@ -8,6 +8,8 @@ on:
 permissions:
     contents: read
 
+# Never cancel a release run halfway: a cancelled run can leave a tag with no
+# artifacts, which is the state this workflow is built to avoid.
 concurrency:
     group: release-please
     cancel-in-progress: false
@@ -95,14 +97,14 @@ jobs:
 
             - name: Upload to Release
               if: ${{ steps.release.outputs.release_created }}
+              run: gh release upload "$TAG" "${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
                   GH_TOKEN: ${{ steps.app-token.outputs.token }}
-              run: gh release upload "$TAG" "${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
 
             - name: Publish Release
               if: ${{ steps.release.outputs.release_created }}
+              run: gh release edit "$TAG" --draft=false
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
                   GH_TOKEN: ${{ steps.app-token.outputs.token }}
-              run: gh release edit "$TAG" --draft=false
