@@ -6,7 +6,7 @@ import packageJson from './package.json' with { type: 'json' };
 
 /**
  * Normalise the deploy base so the same build works at the domain root (`/`) and on a
- * GitHub Pages project site (`/warsaw-otter/`). Set VITE_BASE_PATH to override.
+ * GitHub Pages project site (`/travel-otter/`). Set VITE_BASE_PATH to override.
  */
 function normalizeBase(rawBase: string | undefined): string {
     const value = (rawBase ?? '').trim();
@@ -36,8 +36,8 @@ export default defineConfig(({ mode }) => {
                 includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
                 manifest: {
                     id: base,
-                    name: 'Warsaw Otter — City Guide to Warsaw',
-                    short_name: 'Warsaw Otter',
+                    name: 'Travel Otter — City Guide to Warsaw',
+                    short_name: 'Travel Otter',
                     description:
                         'A handpicked guide to Warsaw’s Old Town: memorable places, unique local experiences, an editable date-based itinerary, and an offline-ready map.',
                     lang: 'en',
@@ -75,14 +75,14 @@ export default defineConfig(({ mode }) => {
                             sizes: '1280x720',
                             type: 'image/png',
                             form_factor: 'wide',
-                            label: 'Warsaw Otter: a handpicked city guide to Warsaw’s Old Town',
+                            label: 'Travel Otter: a handpicked city guide to Warsaw’s Old Town',
                         },
                         {
                             src: 'screenshots/mobile-narrow.png',
                             sizes: '390x844',
                             type: 'image/png',
                             form_factor: 'narrow',
-                            label: 'Warsaw Otter on mobile: explore, map and plan',
+                            label: 'Travel Otter on mobile: explore, map and plan',
                         },
                     ],
                 },

@@ -52,14 +52,14 @@ jobs:
               run: |
                   mkdir -p "$RUNNER_TEMP/release" site
                   if ! gh release download "$TAG" \
-                      --pattern "warsaw-otter-${TAG}-pages.zip" \
+                      --pattern "travel-otter-${TAG}-pages.zip" \
                       --dir "$RUNNER_TEMP/release"; then
-                      echo "Could not download warsaw-otter-${TAG}-pages.zip from the published $TAG release." >&2
+                      echo "Could not download travel-otter-${TAG}-pages.zip from the published $TAG release." >&2
                       exit 1
                   fi
-                  unzip -q "$RUNNER_TEMP/release/warsaw-otter-${TAG}-pages.zip" -d site
+                  unzip -q "$RUNNER_TEMP/release/travel-otter-${TAG}-pages.zip" -d site
                   if [ ! -s site/index.html ]; then
-                      echo "Release artifact warsaw-otter-${TAG}-pages.zip does not contain index.html." >&2
+                      echo "Release artifact travel-otter-${TAG}-pages.zip does not contain index.html." >&2
                       exit 1
                   fi
 

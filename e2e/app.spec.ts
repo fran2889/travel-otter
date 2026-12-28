@@ -2,13 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, type Page, type Route, test } from '@playwright/test';
 
 const STORAGE = {
-    favourites: 'warsaw-otter:v1:warsaw:favourites',
-    schedule: 'warsaw-otter:v1:warsaw:schedule',
-    hotel: 'warsaw-otter:v1:warsaw:hotel',
-    flights: 'warsaw-otter:v1:warsaw:flights',
-    tripDates: 'warsaw-otter:v1:warsaw:trip-dates',
-    setupDismissed: 'warsaw-otter:v1:warsaw:setup-dismissed',
-    installDismissed: 'warsaw-otter:v1:install-dismissed',
+    favourites: 'travel-otter:v1:warsaw:favourites',
+    schedule: 'travel-otter:v1:warsaw:schedule',
+    hotel: 'travel-otter:v1:warsaw:hotel',
+    flights: 'travel-otter:v1:warsaw:flights',
+    tripDates: 'travel-otter:v1:warsaw:trip-dates',
+    setupDismissed: 'travel-otter:v1:warsaw:setup-dismissed',
+    installDismissed: 'travel-otter:v1:install-dismissed',
 };
 
 async function readStorage<T>(page: Page, key: string): Promise<T> {
@@ -940,7 +940,7 @@ test('trip: hotel search clears stale results and cancels in-flight lookups when
 test('trip: hotel marker opens management, rename keeps pin, remove with undo', async ({ page }) => {
     await page.addInitScript(() => {
         window.localStorage.setItem(
-            'warsaw-otter:v1:warsaw:hotel',
+            'travel-otter:v1:warsaw:hotel',
             JSON.stringify({
                 name: 'Hotel Bristol',
                 address: 'Krakowskie Przedmieście 42/44, Warszawa',
@@ -1331,7 +1331,7 @@ test('flights: default dates from trip range and warn when outside the trip', as
 test('flights: suggest trip dates and show arrivals/departures on matching plan days', async ({ page }) => {
     await page.addInitScript(() => {
         window.localStorage.setItem(
-            'warsaw-otter:v1:warsaw:flights',
+            'travel-otter:v1:warsaw:flights',
             JSON.stringify([
                 {
                     id: 'flight-in',
@@ -1408,7 +1408,7 @@ test('flights: suggest trip dates and show arrivals/departures on matching plan 
 test('flights: overnight arrivals land on the next plan day and trip start', async ({ page }) => {
     await page.addInitScript(() => {
         window.localStorage.setItem(
-            'warsaw-otter:v1:warsaw:flights',
+            'travel-otter:v1:warsaw:flights',
             JSON.stringify([
                 {
                     id: 'flight-overnight',
@@ -1749,7 +1749,7 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
     });
     await page.addInitScript(() => {
         window.localStorage.setItem(
-            'warsaw-otter:v1:exchange-rate',
+            'travel-otter:v1:exchange-rate',
             JSON.stringify({
                 plnPerEur: 4,
                 date: '2026-12-18',
@@ -1823,7 +1823,7 @@ test('currency: rate popover warns about a stale rate and works on mobile', asyn
     await page.route('https://api.frankfurter.dev/**', route => route.abort());
     await page.addInitScript(() => {
         window.localStorage.setItem(
-            'warsaw-otter:v1:exchange-rate',
+            'travel-otter:v1:exchange-rate',
             JSON.stringify({
                 plnPerEur: 4.2,
                 date: '2026-12-18',
@@ -1870,29 +1870,29 @@ test('currency: rate popover warns about a stale rate and works on mobile', asyn
 
 test('navigation: titles reflect tabs and details, and tab changes move focus to main', async ({ page }) => {
     await page.goto('/#/warsaw/explore');
-    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Travel Otter');
     // Initial load must not steal focus.
     await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toBe('');
 
     await page.locator('.primary-nav').getByRole('link', { name: 'My plan' }).click();
-    await expect(page).toHaveTitle('Plan · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Plan · Warsaw guide · Travel Otter');
     await expect(page.locator('#main-content')).toBeFocused();
 
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
-    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Travel Otter');
     await expect(page.locator('#main-content')).toBeFocused();
 
     // An open place detail is reflected in the title and restored on close.
     await card(page, 'Royal Castle').locator('.place-card__title-btn').click();
     const detailDialog = page.getByRole('dialog', { name: 'Royal Castle' });
     await expect(detailDialog).toBeVisible();
-    await expect(page).toHaveTitle('Royal Castle · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Royal Castle · Warsaw guide · Travel Otter');
     await detailDialog.getByRole('button', { name: 'Close place details' }).click();
     await expect(detailDialog).toBeHidden();
-    await expect(page).toHaveTitle('Explore · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Explore · Warsaw guide · Travel Otter');
 
     await page.locator('.primary-nav').getByRole('link', { name: 'Map', exact: true }).click();
-    await expect(page).toHaveTitle('Map · Warsaw guide · Warsaw Otter');
+    await expect(page).toHaveTitle('Map · Warsaw guide · Travel Otter');
     await expect(page.locator('#main-content')).toBeFocused();
     await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
 });
@@ -2109,7 +2109,7 @@ test('install prompt: offers app install, handles acceptance and remembers dismi
     await emitInstallPrompt(page);
 
     const installCard = page.locator('.install-card');
-    await expect(installCard).toContainText('Install Warsaw Otter');
+    await expect(installCard).toContainText('Install Travel Otter');
     await installCard.getByRole('button', { name: 'Install app' }).click();
     await expect
         .poll(async () =>
@@ -2123,7 +2123,7 @@ test('install prompt: offers app install, handles acceptance and remembers dismi
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Warsaw, up close');
     await emitInstallPrompt(page);
-    await expect(installCard).toContainText('Install Warsaw Otter');
+    await expect(installCard).toContainText('Install Travel Otter');
     await installCard.getByRole('button', { name: 'Dismiss install prompt' }).click();
     await expect(installCard).toHaveCount(0);
     expect(await readStorage<boolean>(page, STORAGE.installDismissed)).toBe(true);
@@ -2183,7 +2183,7 @@ test.describe('PWA', () => {
             icons: Array<{ src: string; sizes: string }>;
             screenshots?: Array<{ src: string; form_factor?: string }>;
         };
-        expect(manifest.name).toContain('Warsaw Otter');
+        expect(manifest.name).toContain('Travel Otter');
         expect(manifest.display).toBe('standalone');
         expect(manifest.start_url).toBe('/');
         expect(manifest.icons.map(icon => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));

@@ -1,6 +1,6 @@
-# Contributing to warsaw-otter
+# Contributing to travel-otter
 
-Thank you for your interest in contributing to warsaw-otter! This is the primary
+Thank you for your interest in contributing to travel-otter! This is the primary
 contributor guide.
 
 ## Issue and PR titles and bodies
@@ -71,5 +71,5 @@ in the requested details.
 
 ## License
 
-By contributing to warsaw-otter, you agree that your contributions will be
+By contributing to travel-otter, you agree that your contributions will be
 licensed under GPL-3.0-only.

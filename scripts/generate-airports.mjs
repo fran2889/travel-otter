@@ -65,7 +65,7 @@ function toObjects(rows) {
 
 async function download(url) {
     const response = await fetch(url, {
-        headers: { 'User-Agent': 'WarsawOtterGuide/1.0 (airport data generator)' },
+        headers: { 'User-Agent': 'TravelOtterGuide/1.0 (airport data generator)' },
     });
     if (!response.ok) throw new Error(`Failed to download ${url}: ${response.status}`);
     return response.text();
