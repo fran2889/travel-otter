@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/fran2889/travel-otter/compare/v0.1.0...v0.2.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename Warsaw Otter to Travel Otter ([#38](https://github.com/fran2889/travel-otter/issues/38))
+
+### Features
+
+* rename Warsaw Otter to Travel Otter ([#38](https://github.com/fran2889/travel-otter/issues/38)) ([e6255e5](https://github.com/fran2889/travel-otter/commit/e6255e509f1bd040341de1d7a5ecfb4f5eaabdee))
+
+
+### Miscellaneous Chores
+
+* force next release to 0.2.0 ([#40](https://github.com/fran2889/travel-otter/issues/40)) ([9d96cfe](https://github.com/fran2889/travel-otter/commit/9d96cfef58f97479fe4a569dbd0b7aae71bbead3))
+
 ## 0.1.0 (2026-12-28)
 
 
