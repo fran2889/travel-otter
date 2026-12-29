@@ -73,7 +73,7 @@ jobs:
                       echo "path=/${repo_name}/" >> "$GITHUB_OUTPUT"
                   fi
 
-            - name: Build
+            - name: Build artifacts
               if: ${{ steps.release.outputs.release_created }}
               env:
                   # Project sites deploy under /<repo>/. For a user site
