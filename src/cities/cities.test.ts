@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CATEGORY_ORDER } from '../lib/categories';
 import { defineCity } from './defineCity';
 import { CITY_REGISTRY, DEFAULT_CITY_ID, isKnownCityId } from './registry';
+import { warsaw } from './warsaw';
 
 describe('city registry', () => {
     it('has unique ids and a registered default city', () => {
@@ -41,6 +42,8 @@ describe('city registry', () => {
         for (const ideaId of city.optionalIdeas) {
             expect(city.placesById[ideaId], `${entry.id} optional idea ${ideaId}`).toBeDefined();
         }
+        const recommendedDays = [...new Set(city.defaultSchedule.map(item => item.day))].sort((a, b) => a - b);
+        expect(recommendedDays).toEqual(recommendedDays.map((_, index) => index + 1));
         expect(city.defaultDayCount).toBeGreaterThanOrEqual(2);
         expect(city.getDayMeta(1).label).toBe('Day 1');
         expect(city.getDayMeta(99).label).toBe('Day 99');
@@ -56,6 +59,15 @@ describe('city registry', () => {
 
         const airportCodes = city.airports.map(airport => airport.code);
         expect(new Set(airportCodes).size).toBe(airportCodes.length);
+    });
+
+    it('rejects a recommended plan whose days do not start at Day 1', () => {
+        expect(() =>
+            defineCity({
+                ...warsaw,
+                defaultSchedule: [{ id: 'seed', placeId: 'walks', day: 2, time: '09:00' }],
+            })
+        ).toThrow(/contiguous starting at Day 1/);
     });
 
     it('rejects a pack whose schedule points at a missing place', () => {

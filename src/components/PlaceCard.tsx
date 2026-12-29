@@ -46,7 +46,10 @@ export function PlaceCard({
     } as CSSProperties;
 
     return (
-        <article className={`place-card${isFavourite ? ' is-favourite' : ''}`} style={style}>
+        <article
+            className={`place-card${isFavourite ? ' is-favourite' : ''}${scheduleEntry ? ' is-planned' : ''}`}
+            style={style}
+        >
             <button
                 type="button"
                 className={`icon-btn heart-btn${isFavourite ? ' is-active' : ''}`}
@@ -62,6 +65,12 @@ export function PlaceCard({
                     <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
                     {meta.label}
                 </span>
+                {scheduleEntry ? (
+                    <span className="badge badge--planned">
+                        <CalendarCheck size={13} aria-hidden="true" />
+                        Planned
+                    </span>
+                ) : null}
                 <span className={`cost-badge cost-badge--${place.costKind}`}>
                     {convertMoneyText(place.costLabel, currency, exchangeRate)}
                 </span>
