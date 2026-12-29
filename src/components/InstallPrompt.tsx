@@ -13,7 +13,7 @@ export function InstallPrompt() {
                 {mode === 'ios' ? <Share size={17} /> : <Download size={17} />}
             </span>
             <div className="install-card__text">
-                <strong>{mode === 'ios' ? 'Add to Home Screen' : 'Install Warsaw Otter'}</strong>
+                <strong>{mode === 'ios' ? 'Add to Home Screen' : 'Install Travel Otter'}</strong>
                 <span>
                     {mode === 'ios'
                         ? 'Open the Share menu and choose Add to Home Screen to keep the guide and your plan offline.'

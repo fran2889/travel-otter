@@ -1,4 +1,4 @@
-# Warsaw Otter
+# Travel Otter
 
 An offline-ready PWA guide to Warsaw’s Old Town — handpicked places, unique
 local experiences, a curated two-day starter itinerary that grows with your trip
@@ -182,7 +182,7 @@ included at `.github/workflows/publish-to-pages.yml`.
    `RELEASE_APP_PRIVATE_KEY` (the app needs contents, issues and pull requests
    write permissions), then cut a release by merging the release-please PR (see
    [Releasing](#releasing)). Merging it creates the `vX.Y.Z` tag and GitHub
-   Release with a `warsaw-otter-vX.Y.Z-pages.zip` asset attached.
+   Release with a `travel-otter-vX.Y.Z-pages.zip` asset attached.
 4. Run **Actions → Publish to Pages → Run workflow** from `main` and enter the
    release tag (for example `v0.1.0`). The workflow downloads that release asset
    and deploys it to GitHub Pages without rebuilding.
@@ -211,19 +211,19 @@ How it works:
   displayed in the footer. The release workflow fails if the tag does not match
   `v<package.json version>`.
 - On release creation, `release-please.yml` runs `npm run build` and packages
-  the static `dist/` output as `warsaw-otter-<tag>-pages.zip`, attached to the
+  the static `dist/` output as `travel-otter-<tag>-pages.zip`, attached to the
   GitHub Release.
 - `Publish to Pages` only downloads that release asset, uploads it with
   `actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`. It
   never rebuilds the app, and releases never deploy automatically.
 
 To test a project-site build locally (for example if your repo will be called
-`warsaw-otter`):
+`travel-otter`):
 
 ```bash
-VITE_BASE_PATH=/warsaw-otter/ npm run build
-VITE_BASE_PATH=/warsaw-otter/ npx vite preview --host 127.0.0.1 --port 4174 --bypass-lock
-# → http://127.0.0.1:4174/warsaw-otter/
+VITE_BASE_PATH=/travel-otter/ npm run build
+VITE_BASE_PATH=/travel-otter/ npx vite preview --host 127.0.0.1 --port 4174 --bypass-lock
+# → http://127.0.0.1:4174/travel-otter/
 ```
 
 `--bypass-lock` is only needed when another Vite preview server for this project
@@ -253,7 +253,7 @@ so release PRs trigger CI and the release workflow can upload artifacts;
 2. **Merge the release PR** — normal CI and branch protection apply. Merging it
    makes the push-to-`main` run create the `vX.Y.Z` tag (`force-tag-creation`
    ensures a tag exists even for drafts), verify the tag points at that merge
-   commit, build the site, upload `warsaw-otter-<tag>-pages.zip` to the release,
+   commit, build the site, upload `travel-otter-<tag>-pages.zip` to the release,
    and publish the GitHub Release. If the release build fails, see
    [Recovering a failed release build](#recovering-a-failed-release-build).
 3. **Publish to Pages** — this is a separate manual workflow. Run **Actions →
@@ -307,9 +307,9 @@ assets are already attached. Publish the draft from the Releases page, or run
   unversioned because both are external data with `ExpirationPlugin` limits (30
   days / 7 days). Bump their cache names only if the response shape changes.
 - **Local data**: city-scoped `localStorage` keys use
-  `warsaw-otter:v1:<cityId>:*` (favourites, plan, hotel, flights, trip dates);
+  `travel-otter:v1:<cityId>:*` (favourites, plan, hotel, flights, trip dates);
   shared preferences (currency and install dismissal) stay under
-  `warsaw-otter:v1:*`. Keys are validated/sanitised on read. A breaking schema
+  `travel-otter:v1:*`. Keys are validated/sanitised on read. A breaking schema
   change needs a new namespace.
 - **Old clients**: open tabs keep their precached chunks until the user clicks
   **Reload** in the update toast, so a release never breaks a session that is
@@ -330,14 +330,14 @@ assets are already attached. Publish the draft from the Releases page, or run
   7-day fallback) on top of the rate persisted in `localStorage`.
 - The footer install card captures `beforeinstallprompt` and opens the native
   install prompt, or shows an Add to Home Screen hint on iOS. Dismissing it
-  persists `warsaw-otter:v1:install-dismissed`, and standalone launches hide the
+  persists `travel-otter:v1:install-dismissed`, and standalone launches hide the
   card.
 - Offline, the guide, favourites, plan, hotel and previously viewed map area
   remain available. Searching for a new hotel address and loading never-viewed
   map tiles need a connection; the UI explains this instead of failing silently.
 - User data lives in `localStorage` under city-scoped
-  `warsaw-otter:v1:<cityId>:*` keys (plus shared preference keys such as
-  currency and install dismissal under `warsaw-otter:v1:*`). Nothing is sent to
+  `travel-otter:v1:<cityId>:*` keys (plus shared preference keys such as
+  currency and install dismissal under `travel-otter:v1:*`). Nothing is sent to
   a server. Clearing site data resets the guide.
 - The manifest uses `display: standalone`, `start_url`/`scope` set to the deploy
   base, and hash-based routing (`#/<cityId>/<tab>`, e.g. `#/warsaw/explore`,
@@ -487,7 +487,7 @@ transit fares and free days are from official pages.
 ## Project structure
 
 ```
-warsaw-otter/
+travel-otter/
 ├─ e2e/app.spec.ts              # Playwright end-to-end, PWA, responsive & axe tests
 ├─ public/
 │  ├─ favicon.svg, apple-touch-icon.png
@@ -611,7 +611,7 @@ are credential-based and/or need a server-side proxy:
   rather than fare search (AviationStack supports HTTPS on all plans).
 - **OpenSky Network** — open air-traffic data, not itinerary/fare search.
 
-Because of that, Warsaw Otter keeps flights **manual**: no API key is required,
+Because of that, Travel Otter keeps flights **manual**: no API key is required,
 entries work offline, and there are no CORS or exposed-secret issues. The
 From/To field does include local **airport autocomplete** from a bundled index
 of 622 scheduled-service European airports (IATA code, name, city, country)
@@ -635,8 +635,8 @@ refreshing daily:
   header, so a browser cannot call it directly).
 
 The app stores only `{ plnPerEur, date, source, fetchedAt }` in `localStorage`
-(`warsaw-otter:v1:exchange-rate`) plus the display preference
-(`warsaw-otter:v1:currency`). When EUR display is selected and the stored rate
+(`travel-otter:v1:exchange-rate`) plus the display preference
+(`travel-otter:v1:currency`). When EUR display is selected and the stored rate
 was fetched on an earlier calendar day, it refetches once; on failure it
 silently keeps the last rate, so EUR prices still work offline. A bundled
 fallback rate (NBP, 18 Dec 2026) covers a first visit that starts offline.

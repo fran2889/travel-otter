@@ -91,13 +91,13 @@ jobs:
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
               run: |
-                  archive="${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
+                  archive="${RUNNER_TEMP}/travel-otter-${TAG}-pages.zip"
                   (cd dist && zip -r -q "$archive" .)
                   test -s "$archive"
 
             - name: Upload to release
               if: ${{ steps.release.outputs.release_created }}
-              run: gh release upload "$TAG" "${RUNNER_TEMP}/warsaw-otter-${TAG}-pages.zip"
+              run: gh release upload "$TAG" "${RUNNER_TEMP}/travel-otter-${TAG}-pages.zip"
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
                   GH_TOKEN: ${{ steps.app-token.outputs.token }}

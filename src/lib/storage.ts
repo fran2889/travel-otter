@@ -11,7 +11,7 @@ export interface CityStorageKeys {
 
 /** Per-city storage namespace so favourites, plans and trip details never collide across cities. */
 export function cityStorageKeys(cityId: string): CityStorageKeys {
-    const prefix = `warsaw-otter:v1:${cityId}`;
+    const prefix = `travel-otter:v1:${cityId}`;
     return {
         favourites: `${prefix}:favourites`,
         schedule: `${prefix}:schedule`,
@@ -24,9 +24,9 @@ export function cityStorageKeys(cityId: string): CityStorageKeys {
 
 /** App-wide preferences shared across cities. */
 export const GLOBAL_STORAGE_KEYS = {
-    currency: 'warsaw-otter:v1:currency',
-    exchangeRate: 'warsaw-otter:v1:exchange-rate',
-    installDismissed: 'warsaw-otter:v1:install-dismissed',
+    currency: 'travel-otter:v1:currency',
+    exchangeRate: 'travel-otter:v1:exchange-rate',
+    installDismissed: 'travel-otter:v1:install-dismissed',
 } as const;
 
 function getStorage(): Storage | null {

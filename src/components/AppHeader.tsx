@@ -84,7 +84,7 @@ export function AppHeader({
                         className="brand"
                         href={`#/${city.id}/explore`}
                         onClick={event => handleNav(event, 'explore')}
-                        aria-label={`Warsaw Otter — ${city.name} guide, go to Explore`}
+                        aria-label={`Travel Otter — ${city.name} guide, go to Explore`}
                     >
                         <img
                             className="brand__mark"
@@ -94,7 +94,7 @@ export function AppHeader({
                             alt=""
                         />
                         <span className="brand__text">
-                            <span className="brand__name">Warsaw Otter</span>
+                            <span className="brand__name">Travel Otter</span>
                             <span className="brand__tagline">{city.copy.tagline}</span>
                         </span>
                     </a>

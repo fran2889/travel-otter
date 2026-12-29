@@ -166,7 +166,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     // Reflect both the active tab and any open place detail in the document title.
     useEffect(() => {
         const pageTitle = detailPlace ? detailPlace.name : TAB_DOCUMENT_TITLES[tab];
-        document.title = `${pageTitle} · ${city.name} guide · Warsaw Otter`;
+        document.title = `${pageTitle} · ${city.name} guide · Travel Otter`;
     }, [city.name, detailPlace, tab]);
 
     // Move focus to the main content after a user-driven tab change, but never
@@ -644,7 +644,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
             <footer className="site-footer">
                 <div className="site-footer__inner">
                     <div className="site-footer__brand">
-                        <strong>Warsaw Otter</strong>
+                        <strong>Travel Otter</strong>
                         <span>{city.copy.footer}</span>
                     </div>
                     <p className="site-footer__meta">

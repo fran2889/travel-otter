@@ -2,7 +2,7 @@ import type { Currency, ExchangeRate } from '../types';
 import { formatPln } from './format';
 
 /**
- * Currency display for Warsaw Otter.
+ * Currency display for Travel Otter.
  *
  * All canonical amounts (place `minCost`/`maxCost`, ticket fares, and the
  * zł amounts written into prose copy) are Polish złoty. A single stored

@@ -6,13 +6,13 @@ body:
       attributes:
           value: |
               Before submitting, check the
-              [troubleshooting section](https://github.com/fran2889/warsaw-otter#troubleshooting)
+              [troubleshooting section](https://github.com/fran2889/travel-otter#troubleshooting)
               first.
 
               Confirm you are on the
-              [latest release](https://github.com/fran2889/warsaw-otter/releases/latest)
+              [latest release](https://github.com/fran2889/travel-otter/releases/latest)
               and that this is not a
-              [known issue](https://github.com/fran2889/warsaw-otter/issues).
+              [known issue](https://github.com/fran2889/travel-otter/issues).
     - type: textarea
       id: description
       attributes:
