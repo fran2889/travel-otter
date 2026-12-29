@@ -1720,7 +1720,7 @@ test('essentials: transit, tickets, free days, phrases and sources', async ({ pa
 
     await expect(page.locator('.phrase-card')).toHaveCount(8);
     await expect(page.locator('.phrase-grid')).toContainText('Dzień dobry');
-    await expect(page.locator('.sources-list a')).toHaveCount(21);
+    await expect(page.locator('.sources-list a')).toHaveCount(7);
     await expect(page.locator('.sources-note')).toContainText('17–18 December 2026');
 
     // In-page jump button moves focus to the target heading.
