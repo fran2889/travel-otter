@@ -1,5 +1,6 @@
 import type { DayId, Place, ScheduleEntry, TripDates } from '../types';
 import { dayForDate, getDayIds, MAX_TRIP_DAYS } from './dates';
+import { createId } from './id';
 
 export const DEFAULT_START_TIME = '09:00';
 
@@ -32,6 +33,25 @@ export function entryStartMinutes(entry: ScheduleEntry): number {
 
 export function entryEndMinutes(entry: ScheduleEntry, place: Place): number {
     return entryStartMinutes(entry) + place.durationMin;
+}
+
+interface TimeWindow {
+    start: number;
+    end: number;
+}
+
+function entryWindow(entry: ScheduleEntry, place: Place): TimeWindow {
+    const start = entryStartMinutes(entry);
+    return { start, end: start + place.durationMin };
+}
+
+function windowsOverlap(a: TimeWindow, b: TimeWindow): boolean {
+    return a.start < b.end && b.start < a.end;
+}
+
+function entryEndOrStartMinutes(entry: ScheduleEntry, placesById: Record<string, Place>): number {
+    const place = placesById[entry.placeId];
+    return place ? entryEndMinutes(entry, place) : entryStartMinutes(entry);
 }
 
 export function formatTimeRange(entry: ScheduleEntry, place: Place): string {
@@ -73,16 +93,14 @@ export function findConflicts(
     const candidatePlace = placesById[candidate.placeId];
     if (!candidatePlace || !isValidTime(candidate.time)) return [];
     const candidateStart = timeToMinutes(candidate.time);
-    const candidateEnd = candidateStart + candidatePlace.durationMin;
+    const candidateWindow: TimeWindow = { start: candidateStart, end: candidateStart + candidatePlace.durationMin };
 
     return entries.filter(entry => {
         if (entry.day !== candidate.day) return false;
         if (candidate.id && entry.id === candidate.id) return false;
         const place = placesById[entry.placeId];
         if (!place || !isValidTime(entry.time)) return false;
-        const start = timeToMinutes(entry.time);
-        const end = start + place.durationMin;
-        return candidateStart < end && start < candidateEnd;
+        return windowsOverlap(candidateWindow, entryWindow(entry, place));
     });
 }
 
@@ -96,12 +114,7 @@ export function getSuggestedTime(
     const dayEntries = entriesForDay(entries, day).filter(entry => entry.id !== ignoreId);
     if (dayEntries.length === 0) return DEFAULT_START_TIME;
 
-    const latestEnd = Math.max(
-        ...dayEntries.map(entry => {
-            const place = placesById[entry.placeId];
-            return place ? entryEndMinutes(entry, place) : entryStartMinutes(entry);
-        })
-    );
+    const latestEnd = Math.max(...dayEntries.map(entry => entryEndOrStartMinutes(entry, placesById)));
     const nextSlot = Math.ceil((latestEnd + 15) / 15) * 15;
     const earliest = timeToMinutes(DEFAULT_START_TIME);
     const latest = 21 * 60;
@@ -163,6 +176,7 @@ export function findOverlappingEntryIds(
     day: DayId,
     placesById: Record<string, Place>
 ): Set<string> {
+    // entriesForDay sorts by start time, so later stops can be skipped once one starts at or after this stop ends.
     const dayEntries = entriesForDay(entries, day).filter(entry => Boolean(placesById[entry.placeId]));
     const overlapping = new Set<string>();
 
@@ -171,18 +185,16 @@ export function findOverlappingEntryIds(
         if (!a) continue;
         const aPlace = placesById[a.placeId];
         if (!aPlace) continue;
-        const aStart = entryStartMinutes(a);
-        const aEnd = aStart + aPlace.durationMin;
+        const aWindow = entryWindow(a, aPlace);
 
         for (let j = i + 1; j < dayEntries.length; j += 1) {
             const b = dayEntries[j];
             if (!b) continue;
             const bPlace = placesById[b.placeId];
             if (!bPlace) continue;
-            const bStart = entryStartMinutes(b);
-            if (bStart >= aEnd) break;
-            const bEnd = bStart + bPlace.durationMin;
-            if (bStart < aEnd && aStart < bEnd) {
+            const bWindow = entryWindow(b, bPlace);
+            if (bWindow.start >= aWindow.end) break;
+            if (windowsOverlap(aWindow, bWindow)) {
                 overlapping.add(a.id);
                 overlapping.add(b.id);
             }
@@ -221,12 +233,7 @@ export function findNextFreeTime(
         );
         if (conflicts.length === 0) return startTime;
 
-        const latestEnd = Math.max(
-            ...conflicts.map(entry => {
-                const place = placesById[entry.placeId];
-                return place ? entryEndMinutes(entry, place) : entryStartMinutes(entry);
-            })
-        );
+        const latestEnd = Math.max(...conflicts.map(entry => entryEndOrStartMinutes(entry, placesById)));
         if (latestEnd >= 1440 || latestEnd <= start) return null;
         start = latestEnd;
     }
@@ -234,10 +241,7 @@ export function findNextFreeTime(
 }
 
 export function nextEntryId(): string {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-        return crypto.randomUUID();
-    }
-    return `entry-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return createId('entry');
 }
 
 /**

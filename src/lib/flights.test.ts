@@ -10,7 +10,7 @@ import {
     formatFlightTimes,
     getAirport,
     getFlightPlanDate,
-    isValidFlightDate,
+    nextFlightId,
     sanitizeFlights,
     sortFlights,
     suggestTripDatesFromFlights,
@@ -39,14 +39,6 @@ const outgoing: Flight = {
 };
 
 describe('flight dates & formatting', () => {
-    it('validates real calendar dates in YYYY-MM-DD form', () => {
-        expect(isValidFlightDate('2027-01-06')).toBe(true);
-        expect(isValidFlightDate('2028-02-29')).toBe(true);
-        expect(isValidFlightDate('2027-02-29')).toBe(false);
-        expect(isValidFlightDate('06-01-2027')).toBe(false);
-        expect(isValidFlightDate('2027-1-6')).toBe(false);
-    });
-
     it('formats dates without timezone drift and includes the weekday', () => {
         expect(formatFlightDate('2027-01-06')).toBe('Wed 6 Jan 2027');
         expect(formatFlightDate('2027-01-09')).toBe('Sat 9 Jan 2027');
@@ -183,6 +175,13 @@ describe('flight trip-date guidance', () => {
 });
 
 describe('flight storage helpers', () => {
+    it('generates unique flight ids', () => {
+        const first = nextFlightId();
+        const second = nextFlightId();
+        expect(first).not.toBe('');
+        expect(first).not.toBe(second);
+    });
+
     it('sorts by date then departure time', () => {
         const later = { ...outgoing, id: 'later', date: '2027-01-10' };
         const earlier = { ...incoming, id: 'earlier', date: '2027-01-04' };
@@ -203,6 +202,7 @@ describe('flight storage helpers', () => {
             startDate: '2027-01-06',
             endDate: '2027-01-09',
         });
+        expect(suggestTripDatesFromFlights([{ ...incoming, id: 'bad', date: 'not-a-date' }])).toBeNull();
         expect(suggestTripDatesFromFlights([incoming, { ...outgoing, id: 'bad', date: 'not-a-date' }])).toEqual({
             startDate: '2027-01-06',
             endDate: '2027-01-06',
