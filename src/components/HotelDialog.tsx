@@ -11,12 +11,14 @@ import {
     WifiOff,
     X,
 } from 'lucide-react';
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
+import { useListboxNavigation } from '../hooks/useListboxNavigation';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { type GeocodeResult, reverseGeocode, searchCity } from '../lib/geocoding';
+import { type GeocodeResult, hotelFromCoordinates, reverseGeocode, searchCity } from '../lib/geocoding';
 import type { Hotel } from '../types';
+import { ComboboxListbox } from './ComboboxListbox';
 import { Modal } from './Modal';
 
 interface HotelDialogProps {
@@ -147,45 +149,14 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
 
     const showResults = listOpen && !searching && results.length > 0;
 
-    const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Escape') {
-            if (listOpen) {
-                event.preventDefault();
-                event.stopPropagation();
-                setListOpen(false);
-            }
-            return;
-        }
-
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            if (results.length === 0) return;
-            event.preventDefault();
-            if (!listOpen) {
-                setListOpen(true);
-                setActiveSuggestion(event.key === 'ArrowDown' ? 0 : results.length - 1);
-                return;
-            }
-            setActiveSuggestion(previous => {
-                const current = previous < 0 ? 0 : previous;
-                return event.key === 'ArrowDown'
-                    ? (current + 1) % results.length
-                    : (current - 1 + results.length) % results.length;
-            });
-        } else if (event.key === 'Home' || event.key === 'End') {
-            if (results.length === 0) return;
-            event.preventDefault();
-            setListOpen(true);
-            setActiveSuggestion(event.key === 'Home' ? 0 : results.length - 1);
-        } else if (event.key === 'Enter') {
-            const activeResult = listOpen ? results[activeSuggestion] : undefined;
-            if (activeResult) {
-                event.preventDefault();
-                chooseResult(activeResult);
-            }
-        } else if (event.key === 'Tab') {
-            setListOpen(false);
-        }
-    };
+    const handleSearchKeyDown = useListboxNavigation({
+        items: results,
+        isOpen: listOpen,
+        activeIndex: activeSuggestion,
+        setOpen: setListOpen,
+        setActiveIndex: setActiveSuggestion,
+        onSelect: chooseResult,
+    });
 
     const handleRename = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -218,12 +189,7 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                         onSave({ name: result.name, address: result.address, lat, lng });
                     } catch {
                         if (!openRef.current) return;
-                        onSave({
-                            name: 'My location',
-                            address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-                            lat,
-                            lng,
-                        });
+                        onSave(hotelFromCoordinates(lat, lng, 'My location'));
                     } finally {
                         if (openRef.current) setLocating(false);
                     }
@@ -240,10 +206,6 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
             },
             { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
         );
-    };
-
-    const handlePickOnMap = () => {
-        onPickOnMap();
     };
 
     return (
@@ -413,27 +375,28 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                 ) : null}
 
                 {showResults ? (
-                    <ul id="hotel-search-listbox" className="hotel-results" role="listbox" aria-label="Search results">
-                        {results.map((result, index) => (
-                            <li
-                                key={`${result.lat}-${result.lng}-${index}`}
-                                id={`hotel-result-${index}`}
-                                role="option"
-                                aria-selected={index === activeSuggestion}
-                                className={`hotel-result${index === activeSuggestion ? ' is-active' : ''}`}
-                                onMouseDown={event => event.preventDefault()}
-                                onMouseEnter={() => setActiveSuggestion(index)}
-                                onClick={() => chooseResult(result)}
-                            >
+                    <ComboboxListbox
+                        id="hotel-search-listbox"
+                        label="Search results"
+                        className="hotel-results"
+                        optionClassName="hotel-result"
+                        options={results}
+                        activeIndex={activeSuggestion}
+                        getOptionId={(_result, index) => `hotel-result-${index}`}
+                        getOptionKey={(result, index) => `${result.lat}-${result.lng}-${index}`}
+                        onActiveIndexChange={setActiveSuggestion}
+                        onSelect={chooseResult}
+                        renderOption={result => (
+                            <>
                                 <MapPin size={18} aria-hidden="true" />
                                 <span className="hotel-result__text">
                                     <strong>{result.name}</strong>
                                     <small>{result.address}</small>
                                 </span>
                                 <span className="hotel-result__use">Use</span>
-                            </li>
-                        ))}
-                    </ul>
+                            </>
+                        )}
+                    />
                 ) : null}
             </div>
 
@@ -453,7 +416,7 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                     )}
                     {locating ? 'Locating…' : 'Use my location'}
                 </button>
-                <button type="button" className="btn btn--secondary" onClick={handlePickOnMap}>
+                <button type="button" className="btn btn--secondary" onClick={onPickOnMap}>
                     <Crosshair size={16} aria-hidden="true" />
                     Pick on map
                 </button>

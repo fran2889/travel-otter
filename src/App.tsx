@@ -31,7 +31,7 @@ import {
     sortFlights,
     suggestTripDatesFromFlights,
 } from './lib/flights';
-import { reverseGeocode } from './lib/geocoding';
+import { hotelFromCoordinates, reverseGeocode } from './lib/geocoding';
 import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
 import {
@@ -43,6 +43,7 @@ import {
     sortSchedule,
 } from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
+import { getTabDocumentTitle } from './lib/tabs';
 import { APP_VERSION } from './lib/version';
 import { EssentialsPage } from './pages/EssentialsPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -56,6 +57,7 @@ import type {
     Flight,
     FlightDirection,
     Hotel,
+    Place,
     ScheduleEntry,
     TabId,
     ToastAction,
@@ -63,13 +65,6 @@ import type {
     TripDates,
 } from './types';
 
-const TAB_DOCUMENT_TITLES: Record<TabId, string> = {
-    explore: 'Explore',
-    map: 'Map',
-    trip: 'Trip',
-    plan: 'Plan',
-    essentials: 'Essentials',
-};
 // Leaflet, marker clustering and map logic load only when the Map tab is opened.
 const MapPage = lazy(async () => import('./pages/MapPage').then(module => ({ default: module.MapPage })));
 
@@ -165,7 +160,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
 
     // Reflect both the active tab and any open place detail in the document title.
     useEffect(() => {
-        const pageTitle = detailPlace ? detailPlace.name : TAB_DOCUMENT_TITLES[tab];
+        const pageTitle = detailPlace ? detailPlace.name : getTabDocumentTitle(tab);
         document.title = `${pageTitle} · ${city.name} guide · Travel Otter`;
     }, [city.name, detailPlace, tab]);
 
@@ -213,36 +208,52 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         (placeId: string) => {
             const place = city.placesById[placeId];
             if (!place) return;
+            const isFavourite = favourites.includes(placeId);
 
-            if (favourites.includes(placeId)) {
-                setFavourites(favourites.filter(id => id !== placeId));
+            if (isFavourite) {
+                setFavourites(previous => previous.filter(id => id !== placeId));
                 showToast(`Removed ${place.name} from favourites`, {
                     label: 'Undo',
                     onClick: () =>
                         setFavourites(previous => (previous.includes(placeId) ? previous : [...previous, placeId])),
                 });
             } else {
-                setFavourites([...favourites, placeId]);
+                setFavourites(previous => (previous.includes(placeId) ? previous : [...previous, placeId]));
                 showToast(`${place.name} saved to favourites`, {
                     label: 'View favourites',
                     onClick: () => {
-                        setFilters({
-                            category: 'all',
-                            freeOnly: false,
-                            favouritesOnly: true,
-                            query: '',
-                        });
+                        setFilters({ ...DEFAULT_EXPLORE_FILTERS, favouritesOnly: true });
                         navigate('explore');
                     },
                 });
             }
         },
-        [favourites, navigate, setFavourites, showToast]
+        [city.placesById, favourites, navigate, setFavourites, showToast]
     );
 
     const openSchedule = useCallback((placeId: string) => {
         setScheduleTargetId(placeId);
     }, []);
+
+    const addScheduleEntry = useCallback(
+        (
+            place: Place,
+            day: DayId,
+            time: string,
+            options: {
+                toastText: (dayReference: string) => string;
+                actions: (entry: ScheduleEntry) => ToastAction | ToastAction[];
+            }
+        ) => {
+            const newEntry: ScheduleEntry = { id: nextEntryId(), placeId: place.id, day, time };
+            setSchedule(previous =>
+                previous.some(entry => entry.placeId === place.id) ? previous : sortSchedule([...previous, newEntry])
+            );
+            const dayReference = formatDayReference(day, tripDates);
+            showToast(options.toastText(dayReference), options.actions(newEntry));
+        },
+        [setSchedule, showToast, tripDates]
+    );
 
     const quickAddPlace = useCallback(
         (placeId: string) => {
@@ -257,21 +268,19 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 placesById: city.placesById,
                 fallbackDays: city.defaultDayCount,
             });
-            const newEntry: ScheduleEntry = { id: nextEntryId(), placeId, day, time };
-            setSchedule(previous =>
-                previous.some(entry => entry.placeId === placeId) ? previous : sortSchedule([...previous, newEntry])
-            );
+            addScheduleEntry(place, day, time, {
+                toastText: dayReference => `Added ${place.name} to ${dayReference} at ${time}`,
+                actions: newEntry => [
+                    {
+                        label: 'Undo',
+                        onClick: () => setSchedule(previous => previous.filter(entry => entry.id !== newEntry.id)),
+                    },
+                    { label: 'Edit', onClick: () => openSchedule(placeId) },
+                ],
+            });
             setDetailPlaceId(null);
-            const dayReference = formatDayReference(day, tripDates);
-            showToast(`Added ${place.name} to ${dayReference} at ${time}`, [
-                {
-                    label: 'Undo',
-                    onClick: () => setSchedule(previous => previous.filter(entry => entry.id !== newEntry.id)),
-                },
-                { label: 'Edit', onClick: () => openSchedule(placeId) },
-            ]);
         },
-        [city.defaultDayCount, city.placesById, openSchedule, schedule, setSchedule, showToast, tripDates]
+        [addScheduleEntry, city.defaultDayCount, city.placesById, openSchedule, schedule, setSchedule, tripDates]
     );
 
     const saveSchedule = useCallback(
@@ -279,27 +288,30 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
             const place = city.placesById[placeId];
             if (!place) return;
 
-            const existing = schedule.find(entry => entry.placeId === placeId);
+            const existing = schedule.some(entry => entry.placeId === placeId);
             const dayReference = formatDayReference(day, tripDates);
             if (existing) {
-                setSchedule(schedule.map(entry => (entry.placeId === placeId ? { ...entry, day, time } : entry)));
+                setSchedule(previous =>
+                    previous.map(entry => (entry.placeId === placeId ? { ...entry, day, time } : entry))
+                );
                 showToast(`${place.name} moved to ${dayReference} at ${time}`, {
                     label: 'View plan',
                     onClick: () => navigate('plan'),
                 });
             } else {
-                const newEntry: ScheduleEntry = { id: nextEntryId(), placeId, day, time };
-                setSchedule(sortSchedule([...schedule, newEntry]));
-                showToast(`${place.name} added to ${dayReference} at ${time}`, {
-                    label: 'View plan',
-                    onClick: () => navigate('plan'),
+                addScheduleEntry(place, day, time, {
+                    toastText: reference => `${place.name} added to ${reference} at ${time}`,
+                    actions: () => ({
+                        label: 'View plan',
+                        onClick: () => navigate('plan'),
+                    }),
                 });
             }
             setScheduleTargetId(null);
             // Return from the nested schedule dialog to the page so its toast action is reachable.
             setDetailPlaceId(null);
         },
-        [navigate, schedule, setSchedule, showToast, tripDates]
+        [addScheduleEntry, city.placesById, navigate, schedule, setSchedule, showToast, tripDates]
     );
 
     const removeEntry = useCallback(
@@ -308,7 +320,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
             if (!entry) return;
             const place = city.placesById[entry.placeId];
 
-            setSchedule(schedule.filter(item => item.id !== entryId));
+            setSchedule(previous => previous.filter(item => item.id !== entryId));
             setScheduleTargetId(current => (current === entry.placeId ? null : current));
             showToast(`Removed ${place?.name ?? 'stop'} from your plan`, {
                 label: 'Undo',
@@ -397,22 +409,24 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const saveFlight = useCallback(
         (draft: FlightDraft, flightId?: string) => {
             if (flightId) {
-                setFlights(flights.map(flight => (flight.id === flightId ? { ...draft, id: flightId } : flight)));
+                const updatedFlight: Flight = { ...draft, id: flightId };
+                setFlights(previous => previous.map(flight => (flight.id === flightId ? updatedFlight : flight)));
                 showToast(`${DIRECTION_LABELS[draft.direction]} flight ${draft.flightNumber} updated`);
             } else {
-                setFlights(sortFlights([...flights, { ...draft, id: nextFlightId() }]));
+                const newFlight: Flight = { ...draft, id: nextFlightId() };
+                setFlights(previous => sortFlights([...previous, newFlight]));
                 showToast(`${DIRECTION_LABELS[draft.direction]} flight ${draft.flightNumber} saved`);
             }
             setFlightDialog(null);
         },
-        [flights, setFlights, showToast]
+        [setFlights, showToast]
     );
 
     const removeFlight = useCallback(
         (flightId: string) => {
             const existing = flights.find(flight => flight.id === flightId);
             if (!existing) return;
-            setFlights(flights.filter(flight => flight.id !== flightId));
+            setFlights(previous => previous.filter(flight => flight.id !== flightId));
             setFlightDialog(current => (current?.flightId === flightId ? null : current));
             showToast(`Removed flight ${existing.flightNumber}`, {
                 label: 'Undo',
@@ -471,18 +485,10 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         } catch {
             if (pickSessionRef.current !== session) return;
             setPinningHotel(false);
-            saveHotel(
-                {
-                    name: 'Dropped pin',
-                    address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-                    lat,
-                    lng,
-                },
-                {
-                    toastText: 'Address lookup unavailable — pinned at coordinates. Rename it in Trip.',
-                    toastAction: { label: 'Open Trip', onClick: () => navigate('trip') },
-                }
-            );
+            saveHotel(hotelFromCoordinates(lat, lng), {
+                toastText: 'Address lookup unavailable — pinned at coordinates. Rename it in Trip.',
+                toastAction: { label: 'Open Trip', onClick: () => navigate('trip') },
+            });
         }
     }, [navigate, pendingPick, pinningHotel, saveHotel]);
 

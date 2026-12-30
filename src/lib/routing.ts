@@ -1,16 +1,13 @@
 import { DEFAULT_CITY_ID, isKnownCityId } from '../cities/registry';
 import type { TabId } from '../types';
-
-const TAB_IDS: TabId[] = ['explore', 'map', 'trip', 'plan', 'essentials'];
+import { isTabId } from './tabs';
 
 export interface AppRoute {
     cityId: string;
     tab: TabId;
 }
 
-export function isTabId(value: string): value is TabId {
-    return (TAB_IDS as string[]).includes(value);
-}
+export { isTabId };
 
 /** Parse `#/<cityId>/<tab>`; unknown city falls back to the default city and tab to explore. */
 export function parseRoute(hash: string): AppRoute {
