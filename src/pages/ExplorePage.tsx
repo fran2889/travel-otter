@@ -91,6 +91,10 @@ export function ExplorePage({
         () => places.filter(place => place.category === 'sights' || place.category === 'museums').length,
         [places]
     );
+    const starterDays = useMemo(
+        () => Array.from({ length: city.defaultDayCount }, (_, index) => index + 1),
+        [city.defaultDayCount]
+    );
     const curated = useMemo(() => summarizePlan(defaultSchedule, placesById), [defaultSchedule, placesById]);
     const HeroArt = city.heroArt;
     const { favouriteSet, scheduleByPlace, filteredPlaces, activeFilterCount, patchFilters, clearFilters } =
@@ -279,7 +283,7 @@ export function ExplorePage({
                 </div>
 
                 <div className="day-grid">
-                    {([1, 2] as const).map(day => {
+                    {starterDays.map(day => {
                         const meta = city.getDayMeta(day);
                         const stats = curated.perDay[day] ?? summarizeDay(defaultSchedule, day, placesById);
                         return (
@@ -314,7 +318,7 @@ export function ExplorePage({
                     })}
                     <article className="day-card day-card--extra">
                         <span className="day-card__number" aria-hidden="true" />
-                        <p className="eyebrow">Day 3 and beyond · optional</p>
+                        <p className="eyebrow">Day {city.defaultDayCount + 1} and beyond · optional</p>
                         <h3>Extra days, more {city.name}</h3>
                         <p className="day-card__kicker">{city.copy.extraDaysKicker}</p>
                         <p className="day-card__summary">

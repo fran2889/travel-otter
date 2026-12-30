@@ -6,9 +6,10 @@ import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/dates';
 import { type DateAdviceStatus, getPlaceDateStatus } from '../lib/dateStatus';
-import { formatDuration } from '../lib/format';
+import { formatDuration, pluralize } from '../lib/format';
 import {
     countEntriesByDay,
+    DEFAULT_START_TIME,
     entriesForDay,
     findConflicts,
     findNextFreeTime,
@@ -124,7 +125,7 @@ export function ScheduleDialog({
         id: existingEntry?.id ?? 'preview',
         placeId: place.id,
         day,
-        time: valid ? time : '09:00',
+        time: valid ? time : DEFAULT_START_TIME,
     };
     const range = formatTimeRange(previewEntry, place);
 
@@ -195,10 +196,10 @@ export function ScheduleDialog({
                                         <strong>{optionDate ? formatDayDate(optionDate) : `Day ${option}`}</strong>
                                         <small>
                                             {optionDate
-                                                ? `Day ${option} · ${count} ${count === 1 ? 'stop' : 'stops'}`
+                                                ? `Day ${option} · ${pluralize(count, 'stop', 'stops')}`
                                                 : outsideTrip
-                                                  ? `Outside trip dates · ${count} ${count === 1 ? 'stop' : 'stops'}`
-                                                  : `${city.getDayMeta(option).title} · ${count} ${count === 1 ? 'stop' : 'stops'}`}
+                                                  ? `Outside trip dates · ${pluralize(count, 'stop', 'stops')}`
+                                                  : `${city.getDayMeta(option).title} · ${pluralize(count, 'stop', 'stops')}`}
                                         </small>
                                         {adviceLabel ? (
                                             <small
@@ -214,7 +215,9 @@ export function ScheduleDialog({
                         })}
                     </div>
                     {daysScrollable ? (
-                        <p className="form-hint segmented-days-hint">Scroll to see all {dayOptions.length} days.</p>
+                        <p className="form-hint segmented-days-hint">
+                            Scroll to see all {pluralize(dayOptions.length, 'day', 'days')}.
+                        </p>
                     ) : null}
                     {canAddAnotherDay ? (
                         <button type="button" className="btn btn--ghost btn--sm add-day-btn" onClick={addAnotherDay}>
@@ -226,8 +229,7 @@ export function ScheduleDialog({
 
                 <section className="schedule-day-stops" aria-labelledby="schedule-day-stops-title">
                     <h3 id="schedule-day-stops-title" className="schedule-day-stops__title">
-                        {selectedDayLabel} · {selectedDayEntries.length}{' '}
-                        {selectedDayEntries.length === 1 ? 'stop' : 'stops'}
+                        {selectedDayLabel} · {pluralize(selectedDayEntries.length, 'stop', 'stops')}
                     </h3>
                     {selectedDayEntries.length === 0 ? (
                         <p className="schedule-day-stops__empty">Nothing else planned for this day yet.</p>
