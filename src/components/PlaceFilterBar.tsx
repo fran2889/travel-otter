@@ -1,0 +1,143 @@
+import { Coins, Heart } from 'lucide-react';
+import type { CSSProperties } from 'react';
+
+import { CATEGORY_LIST } from '../lib/categories';
+import type { ExploreFilters, Place } from '../types';
+import { SearchField } from './SearchField';
+
+interface PlaceFilterBarProps {
+    variant?: 'explore' | 'map';
+    searchId: string;
+    searchAriaLabel: string;
+    searchClearLabel: string;
+    filters: ExploreFilters;
+    places: readonly Place[];
+    filteredCount: number;
+    favouritesCount: number;
+    activeFilterCount: number;
+    patchFilters: (patch: Partial<ExploreFilters>) => void;
+    onClearFilters?: () => void;
+}
+
+export function PlaceFilterBar({
+    variant = 'explore',
+    searchId,
+    searchAriaLabel,
+    searchClearLabel,
+    filters,
+    places,
+    filteredCount,
+    favouritesCount,
+    activeFilterCount,
+    patchFilters,
+    onClearFilters,
+}: PlaceFilterBarProps) {
+    const isMap = variant === 'map';
+
+    const search = (
+        <SearchField
+            id={searchId}
+            value={filters.query}
+            onChange={query => patchFilters({ query })}
+            ariaLabel={searchAriaLabel}
+            clearLabel={searchClearLabel}
+        />
+    );
+
+    const toggles = (
+        <div className="filter-bar__toggles">
+            <button
+                type="button"
+                className={`chip chip--toggle chip--free${filters.freeOnly ? ' is-active' : ''}`}
+                aria-pressed={filters.freeOnly}
+                onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
+            >
+                <Coins size={15} aria-hidden="true" />
+                Free or free-day
+            </button>
+            <button
+                type="button"
+                className={`chip chip--toggle chip--fav${filters.favouritesOnly ? ' is-active' : ''}`}
+                aria-pressed={filters.favouritesOnly}
+                onClick={() => patchFilters({ favouritesOnly: !filters.favouritesOnly })}
+            >
+                <Heart size={15} fill={filters.favouritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
+                Favourites
+                <span className="chip__count">{favouritesCount}</span>
+            </button>
+        </div>
+    );
+
+    const categories = (
+        <div className="filter-chips" role="group" aria-label="Filter by category">
+            <button
+                type="button"
+                className={`chip chip--category${filters.category === 'all' ? ' is-active' : ''}`}
+                aria-pressed={filters.category === 'all'}
+                onClick={() => patchFilters({ category: 'all' })}
+            >
+                All
+                <span className="chip__count">{places.length}</span>
+            </button>
+            {CATEGORY_LIST.map(meta => {
+                const Icon = meta.icon;
+                const count = places.filter(place => place.category === meta.id).length;
+                const active = filters.category === meta.id;
+                const style = { '--chip-color': meta.color } as CSSProperties;
+                return (
+                    <button
+                        key={meta.id}
+                        type="button"
+                        className={`chip chip--category${active ? ' is-active' : ''}`}
+                        style={style}
+                        aria-pressed={active}
+                        onClick={() => patchFilters({ category: meta.id })}
+                    >
+                        <Icon size={14} aria-hidden="true" />
+                        {meta.label}
+                        <span className="chip__count">{count}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+
+    const count = (
+        <p className="filter-count" role="status" aria-live="polite">
+            Showing <strong>{filteredCount}</strong> of {places.length} {isMap ? 'places on the map' : 'places'}
+        </p>
+    );
+
+    if (isMap) {
+        return (
+            <div className="filter-bar map-toolbar" role="group" aria-label="Filter map places">
+                <div className="map-toolbar__search">{search}</div>
+                <div className="filter-bar__row filter-bar__row--chips">
+                    {categories}
+                    {toggles}
+                </div>
+                <div className="filter-bar__row filter-bar__row--bottom">
+                    {count}
+                    {onClearFilters && activeFilterCount > 0 ? (
+                        <button type="button" className="text-link" onClick={onClearFilters}>
+                            Clear map filters
+                        </button>
+                    ) : null}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="filter-bar" role="search" aria-label="Filter places">
+            <div className="filter-bar__row">
+                {search}
+                {toggles}
+            </div>
+            <div className="filter-bar__row filter-bar__row--bottom">
+                {categories}
+                {count}
+            </div>
+        </div>
+    );
+}
