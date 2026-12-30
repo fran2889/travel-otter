@@ -6,7 +6,7 @@ const DEFAULT_SCHEDULE = warsaw.defaultSchedule;
 const PLACES_BY_ID = warsaw.placesById;
 import type { Hotel } from '../types';
 import { formatKm, getLeg, haversineKm } from './geo';
-import { distanceFromHotel, summarizeDay, summarizePlan } from './itinerary';
+import { distanceFromHotel, formatHotelDistance, summarizeDay, summarizePlan } from './itinerary';
 
 const OLD_TOWN_HOTEL: Hotel = {
     name: 'Hotel Bristol',
@@ -125,11 +125,25 @@ describe('plan summaries', () => {
     it('describes distance from a hotel for cards and detail views', () => {
         expect(distanceFromHotel(null, PLACES_BY_ID['royal-castle']!)).toBeNull();
         const near = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['royal-castle']!);
+        expect(near).not.toBeNull();
         expect(near?.walkable).toBe(true);
-        expect(near?.km).toBeLessThan(1);
+        expect(near?.routeKm).toBeLessThan(1);
+        expect(near?.routeKm).toBeGreaterThan(near?.straightKm ?? 0);
+        expect(near?.minutes).toBeGreaterThan(0);
 
         const far = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['lazienki']!);
+        expect(far).not.toBeNull();
         expect(far?.walkable).toBe(false);
-        expect(far?.km).toBeGreaterThan(2);
+        expect(far?.straightKm).toBeGreaterThan(2);
+        expect(far?.routeKm).toBeGreaterThan(far?.straightKm ?? 0);
+
+        expect(formatHotelDistance(near!, { fromLabel: 'hotel' })).toBe(`${near!.minutes} min walk from hotel`);
+        expect(formatHotelDistance(near!, { fromLabel: 'your hotel', includeWalkDistance: true })).toBe(
+            `${near!.minutes} min walk from your hotel (${formatKm(near!.routeKm)})`
+        );
+        expect(formatHotelDistance(far!, { fromLabel: 'your hotel', includeWalkDistance: true })).toBe(
+            `${formatKm(far!.straightKm)} from your hotel`
+        );
+        expect(formatHotelDistance(far!)).toBe(formatKm(far!.straightKm));
     });
 });

@@ -18,7 +18,7 @@ import { CATEGORY_META } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import { detectMapPlatform, getPlaceMapLink } from '../lib/maps';
 import type { Currency, ExchangeRate, Hotel, Place, ScheduleEntry, TripDates } from '../types';
 import { Modal } from './Modal';
@@ -116,9 +116,7 @@ export function PlaceDetailDialog({
                 {fromHotel ? (
                     <span className="meta-item meta-item--hotel">
                         <Navigation size={13} aria-hidden="true" />
-                        {fromHotel.walkable
-                            ? `${fromHotel.minutes} min walk from your hotel (${fromHotel.km.toFixed(1)} km)`
-                            : `${fromHotel.km.toFixed(1)} km from your hotel`}
+                        {formatHotelDistance(fromHotel, { fromLabel: 'your hotel', includeWalkDistance: true })}
                     </span>
                 ) : null}
             </div>

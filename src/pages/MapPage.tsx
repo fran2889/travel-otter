@@ -19,7 +19,7 @@ import { CATEGORY_LIST, CATEGORY_META } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration, pluralize } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import { prefersReducedMotion } from '../lib/motion';
 import { DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, Place, ScheduleEntry, TripDates } from '../types';
@@ -323,9 +323,10 @@ export function MapPage({
                             {selectedFromHotel ? (
                                 <p className="map-selected__note">
                                     <Navigation size={14} aria-hidden="true" />
-                                    {selectedFromHotel.walkable
-                                        ? `${selectedFromHotel.minutes} min walk from your hotel (${selectedFromHotel.km.toFixed(1)} km)`
-                                        : `${selectedFromHotel.km.toFixed(1)} km from your hotel`}
+                                    {formatHotelDistance(selectedFromHotel, {
+                                        fromLabel: 'your hotel',
+                                        includeWalkDistance: true,
+                                    })}
                                 </p>
                             ) : null}
 

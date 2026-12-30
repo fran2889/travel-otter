@@ -5,7 +5,7 @@ import { CATEGORY_META } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import type { Currency, ExchangeRate, Hotel, Place, ScheduleEntry, TripDates } from '../types';
 
 interface PlaceCardProps {
@@ -107,9 +107,7 @@ export function PlaceCard({
                 {fromHotel ? (
                     <span className="meta-item meta-item--hotel">
                         <Navigation size={13} aria-hidden="true" />
-                        {fromHotel.walkable
-                            ? `${fromHotel.minutes} min walk from hotel`
-                            : `${fromHotel.km.toFixed(1)} km from hotel`}
+                        {formatHotelDistance(fromHotel, { fromLabel: 'hotel' })}
                     </span>
                 ) : null}
             </div>
