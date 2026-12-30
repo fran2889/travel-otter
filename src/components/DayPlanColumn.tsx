@@ -17,8 +17,8 @@ import {
 import type { CSSProperties } from 'react';
 
 import { useCity } from '../cities/CityContext';
-import { CATEGORY_META } from '../lib/categories';
-import { convertMoneyText, formatCostRange } from '../lib/currency';
+import { CATEGORY_META, categoryStyle } from '../lib/categories';
+import { formatCostRange } from '../lib/currency';
 import { formatDayDate } from '../lib/dates';
 import { getPlaceDateStatus } from '../lib/dateStatus';
 import { formatFlightRoute, formatFlightTimes } from '../lib/flights';
@@ -27,6 +27,7 @@ import { formatKm } from '../lib/geo';
 import type { DaySummary } from '../lib/itinerary';
 import { entryEndMinutes, formatTimeRange, minutesToTime } from '../lib/schedule';
 import type { Currency, DayId, ExchangeRate, Flight, Hotel, Place, ScheduleEntry } from '../types';
+import { CostBadge } from './PlacePrimitives';
 
 interface DayPlanColumnProps {
     day: DayId;
@@ -175,11 +176,7 @@ export function DayPlanColumn({
                         if (!place) return null;
                         const catMeta = CATEGORY_META[place.category];
                         const CatIcon = catMeta.icon;
-                        const style = {
-                            '--cat-color': catMeta.color,
-                            '--cat-soft': catMeta.soft,
-                            '--cat-ink': catMeta.ink,
-                        } as CSSProperties;
+                        const style = categoryStyle(catMeta);
                         const leg = legByTarget.get(place.id);
                         const end = entryEndMinutes(entry, place);
                         const isOverlap = overlapIds.has(entry.id);
@@ -257,11 +254,12 @@ export function DayPlanColumn({
                                                 {formatDuration(place.durationMin)}
                                             </span>
                                             <span className="timeline__meta-item">{formatTimeRange(entry, place)}</span>
-                                            <span
-                                                className={`cost-badge cost-badge--${place.costKind} cost-badge--small`}
-                                            >
-                                                {convertMoneyText(place.costLabel, currency, exchangeRate)}
-                                            </span>
+                                            <CostBadge
+                                                place={place}
+                                                currency={currency}
+                                                exchangeRate={exchangeRate}
+                                                small
+                                            />
                                         </p>
 
                                         {place.eventDate ? (

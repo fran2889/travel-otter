@@ -1,8 +1,8 @@
-import { AlertTriangle, CalendarCheck, CalendarDays, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
-import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CalendarCheck, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
-import { CATEGORY_META } from '../lib/categories';
+import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/dates';
 import { type DateAdviceStatus, getPlaceDateStatus } from '../lib/dateStatus';
@@ -19,6 +19,7 @@ import {
 } from '../lib/schedule';
 import type { Currency, DayId, ExchangeRate, Place, ScheduleEntry, TripDates } from '../types';
 import { Modal } from './Modal';
+import { CategoryBadge, PlaceTimingMeta } from './PlacePrimitives';
 
 interface ScheduleDialogProps {
     place: Place;
@@ -71,7 +72,6 @@ export function ScheduleDialog({
     const [time, setTime] = useState<string>(existingEntry?.time ?? suggested.time);
 
     const meta = CATEGORY_META[place.category];
-    const Icon = meta.icon;
     const valid = isValidTime(time);
     const conflicts = valid
         ? findConflicts(
@@ -118,11 +118,7 @@ export function ScheduleDialog({
     );
     const selectedDayLabel = selectedDate ? formatDayDate(selectedDate) : `Day ${day}`;
 
-    const categoryStyle = {
-        '--cat-color': meta.color,
-        '--cat-soft': meta.soft,
-        '--cat-ink': meta.ink,
-    } as CSSProperties;
+    const placeStyle = categoryStyle(meta);
 
     const previewEntry: ScheduleEntry = {
         id: existingEntry?.id ?? 'preview',
@@ -163,28 +159,15 @@ export function ScheduleDialog({
                 </button>
             </div>
 
-            <div className="schedule-place" style={categoryStyle}>
-                <span className="badge badge--category">
-                    <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
-                    {meta.label}
-                </span>
+            <div className="schedule-place" style={placeStyle}>
+                <CategoryBadge meta={meta} />
                 <h3>{place.name}</h3>
                 <p className="schedule-place__meta">
                     <span>
                         <MapPin size={14} aria-hidden="true" />
                         {place.area}
                     </span>
-                    {place.eventDate ? (
-                        <span>
-                            <CalendarDays size={14} aria-hidden="true" />
-                            {place.eventDate}
-                        </span>
-                    ) : (
-                        <span>
-                            <Clock size={14} aria-hidden="true" />
-                            {formatDuration(place.durationMin)}
-                        </span>
-                    )}
+                    <PlaceTimingMeta place={place} />
                     <span>{convertMoneyText(place.costLabel, currency, exchangeRate)}</span>
                 </p>
             </div>

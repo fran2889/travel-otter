@@ -1,21 +1,11 @@
-import {
-    ArrowLeft,
-    BedDouble,
-    CalendarCheck,
-    CalendarDays,
-    CalendarPlus,
-    Coins,
-    Heart,
-    Info,
-    MapPin,
-    Navigation,
-} from 'lucide-react';
+import { ArrowLeft, BedDouble, CalendarCheck, Coins, Heart, Info, MapPin, Navigation } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { MapView } from '../components/MapView';
+import { CategoryBadge, CostBadge, FavouriteButton, PlanActions } from '../components/PlacePrimitives';
 import { SearchField } from '../components/SearchField';
-import { CATEGORY_LIST, CATEGORY_META } from '../lib/categories';
+import { CATEGORY_LIST, CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
 import { formatDuration, pluralize } from '../lib/format';
@@ -106,7 +96,6 @@ export function MapPage({
     );
     const selectedEntry = selectedPlace ? scheduleByPlace.get(selectedPlace.id) : undefined;
     const selectedMeta = selectedPlace ? CATEGORY_META[selectedPlace.category] : null;
-    const SelectedIcon = selectedMeta?.icon;
     const selectedFromHotel = selectedPlace ? distanceFromHotel(hotel, selectedPlace) : null;
 
     const patchFilters = (patch: Partial<ExploreFilters>) => {
@@ -131,13 +120,7 @@ export function MapPage({
         panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }, [selectedId]);
 
-    const selectedStyle = selectedMeta
-        ? ({
-              '--cat-color': selectedMeta.color,
-              '--cat-soft': selectedMeta.soft,
-              '--cat-ink': selectedMeta.ink,
-          } as CSSProperties)
-        : undefined;
+    const selectedStyle = selectedMeta ? categoryStyle(selectedMeta) : undefined;
 
     return (
         <div className="page map-page">
@@ -283,33 +266,15 @@ export function MapPage({
                         <article className="map-selected" style={selectedStyle} ref={selectedPanelRef}>
                             <div className="map-selected__top">
                                 <div className="map-selected__badges">
-                                    <span className="badge badge--category">
-                                        {SelectedIcon ? (
-                                            <SelectedIcon size={13} strokeWidth={2.2} aria-hidden="true" />
-                                        ) : null}
-                                        {selectedMeta.label}
-                                    </span>
-                                    <span className={`cost-badge cost-badge--${selectedPlace.costKind}`}>
-                                        {convertMoneyText(selectedPlace.costLabel, currency, exchangeRate)}
-                                    </span>
+                                    <CategoryBadge meta={selectedMeta} />
+                                    <CostBadge place={selectedPlace} currency={currency} exchangeRate={exchangeRate} />
                                 </div>
-                                <button
-                                    type="button"
-                                    className={`icon-btn heart-btn${favouriteSet.has(selectedPlace.id) ? ' is-active' : ''}`}
-                                    aria-pressed={favouriteSet.has(selectedPlace.id)}
-                                    aria-label={
-                                        favouriteSet.has(selectedPlace.id)
-                                            ? `Remove ${selectedPlace.name} from favourites`
-                                            : `Save ${selectedPlace.name} to favourites`
-                                    }
-                                    onClick={() => onToggleFavourite(selectedPlace.id)}
-                                >
-                                    <Heart
-                                        size={18}
-                                        fill={favouriteSet.has(selectedPlace.id) ? 'currentColor' : 'none'}
-                                        aria-hidden="true"
-                                    />
-                                </button>
+                                <FavouriteButton
+                                    place={selectedPlace}
+                                    isFavourite={favouriteSet.has(selectedPlace.id)}
+                                    onToggle={onToggleFavourite}
+                                    size={18}
+                                />
                             </div>
 
                             <h2 className="map-selected__title">{selectedPlace.name}</h2>
@@ -339,32 +304,14 @@ export function MapPage({
                             ) : null}
 
                             <div className="map-selected__actions">
-                                <button
-                                    type="button"
-                                    className="btn btn--primary btn--sm"
-                                    onClick={() =>
-                                        selectedEntry ? onSchedule(selectedPlace.id) : onQuickAdd(selectedPlace.id)
-                                    }
-                                    aria-label={selectedEntry ? undefined : `Add ${selectedPlace.name} to your plan`}
-                                >
-                                    {selectedEntry ? (
-                                        <CalendarCheck size={15} aria-hidden="true" />
-                                    ) : (
-                                        <CalendarPlus size={15} aria-hidden="true" />
-                                    )}
-                                    {selectedEntry ? 'Edit plan' : 'Add to plan'}
-                                </button>
-                                {selectedEntry ? null : (
-                                    <button
-                                        type="button"
-                                        className="btn btn--secondary btn--sm"
-                                        onClick={() => onSchedule(selectedPlace.id)}
-                                        aria-label={`Choose day and time for ${selectedPlace.name}`}
-                                    >
-                                        <CalendarDays size={15} aria-hidden="true" />
-                                        Choose day &amp; time
-                                    </button>
-                                )}
+                                <PlanActions
+                                    variant="map"
+                                    place={selectedPlace}
+                                    scheduleEntry={selectedEntry}
+                                    tripDates={tripDates}
+                                    onQuickAdd={onQuickAdd}
+                                    onSchedule={onSchedule}
+                                />
                                 <button
                                     type="button"
                                     className="btn btn--secondary btn--sm"
