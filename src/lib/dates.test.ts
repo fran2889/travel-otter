@@ -6,6 +6,7 @@ import {
     daysBetweenInclusive,
     formatDayDate,
     formatDayDateLong,
+    formatDayMonthYear,
     formatDayReference,
     formatFlightDate,
     formatTripDateRange,
@@ -41,11 +42,21 @@ describe('date helpers', () => {
         expect(weekdayOf('2027-01-06')).toBe('wed');
         expect(formatDayDate('2027-01-06')).toBe('Wed 6 Jan');
         expect(formatDayDateLong('2027-01-06')).toBe('Wednesday 6 January 2027');
+        expect(formatDayMonthYear('2026-12-18')).toBe('18 Dec 2026');
         expect(formatFlightDate('2027-01-06')).toBe('Wed 6 Jan 2027');
         expect(formatTripDateRange('2027-01-04', '2027-01-09')).toBe('Mon 4 – Sat 9 Jan 2027');
         expect(formatTripDateRange('2027-01-30', '2027-02-02')).toBe('Sat 30 Jan – Tue 2 Feb 2027');
         expect(formatTripDateRange('2026-12-30', '2027-01-02')).toBe('Wed 30 Dec 2026 – Sat 2 Jan 2027');
         expect(formatTripDateRange('2027-01-06', '2027-01-06')).toBe('Wed 6 Jan 2027');
+    });
+
+    it('returns invalid dates unchanged when formatting', () => {
+        expect(formatDayDate('not-a-date')).toBe('not-a-date');
+        expect(formatDayDateLong('2027-02-29')).toBe('2027-02-29');
+        expect(formatDayMonthYear('2026-02-31')).toBe('2026-02-31');
+        expect(formatFlightDate('not-a-date')).toBe('not-a-date');
+        expect(formatTripDateRange('not-a-date', '2027-01-06')).toBe('');
+        expect(formatTripDateRange('2027-01-06', '2027-02-31')).toBe('');
     });
 
     it('describes trip lengths in days and nights', () => {

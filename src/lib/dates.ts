@@ -74,6 +74,8 @@ export function weekdayOf(date: string): Weekday {
     return WEEKDAYS_BY_INDEX[index] ?? 'mon';
 }
 
+type DatePartType = 'weekday' | 'day' | 'month' | 'year';
+
 function formatParts(date: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormatPart[] {
     return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).formatToParts(utcDate(date));
 }
@@ -82,25 +84,40 @@ function part(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTyp
     return parts.find(item => item.type === type)?.value ?? '';
 }
 
+function formatDate(date: string, options: Intl.DateTimeFormatOptions, fields: DatePartType[]): string {
+    if (!isValidIsoDate(date)) return date;
+    const parts = formatParts(date, options);
+    return fields.map(field => part(parts, field)).join(' ');
+}
+
 /** "Sat 5 Jan" — short date for schedule labels and column headings. */
 export function formatDayDate(date: string): string {
-    if (!isValidIsoDate(date)) return date;
-    const parts = formatParts(date, { weekday: 'short', day: 'numeric', month: 'short' });
-    return `${part(parts, 'weekday')} ${part(parts, 'day')} ${part(parts, 'month')}`;
+    return formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, ['weekday', 'day', 'month']);
 }
 
 /** "Saturday 5 January 2027" — long date for warnings and accessible labels. */
 export function formatDayDateLong(date: string): string {
-    if (!isValidIsoDate(date)) return date;
-    const parts = formatParts(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    return `${part(parts, 'weekday')} ${part(parts, 'day')} ${part(parts, 'month')} ${part(parts, 'year')}`;
+    return formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, [
+        'weekday',
+        'day',
+        'month',
+        'year',
+    ]);
 }
 
 /** "2027-01-06" → "Wed 6 Jan 2027" (UTC, so the calendar date never shifts). */
 export function formatFlightDate(date: string): string {
-    if (!isValidIsoDate(date)) return date;
-    const parts = formatParts(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    return `${part(parts, 'weekday')} ${part(parts, 'day')} ${part(parts, 'month')} ${part(parts, 'year')}`;
+    return formatDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, [
+        'weekday',
+        'day',
+        'month',
+        'year',
+    ]);
+}
+
+/** "18 Dec 2026" — compact UTC date without weekday. */
+export function formatDayMonthYear(date: string): string {
+    return formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' }, ['day', 'month', 'year']);
 }
 
 /** Concise display for a date range, e.g. "Sat 20 – Tue 23 Dec 2026". */
@@ -111,7 +128,7 @@ export function formatTripDateRange(start: string, end: string): string {
     const startParts = dateParts(start);
     const endParts = dateParts(end);
     if (startParts.year === endParts.year && startParts.month === endParts.month) {
-        const month = part(formatParts(end, { month: 'short' }), 'month');
+        const month = formatDate(end, { month: 'short' }, ['month']);
         return `${WEEKDAY_SHORT[weekdayOf(start)]} ${startParts.day} – ${WEEKDAY_SHORT[weekdayOf(end)]} ${endParts.day} ${month} ${endParts.year}`;
     }
     if (startParts.year === endParts.year) {

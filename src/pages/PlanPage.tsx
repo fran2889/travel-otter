@@ -136,9 +136,10 @@ export function PlanPage({
                     </p>
                     <h1>Your days, your way</h1>
                     <p className="page-head__lede">
-                        Start from the curated two-day route, then shape the rest of your stay. Set your dates in Trip
-                        to see every day by calendar date, with weekday closures and free days flagged — or leave dates
-                        unset and plan by day. Everything saves automatically on this device, even offline.
+                        Start from the curated {city.defaultDayCount}-day route, then shape the rest of your stay. Set
+                        your dates in Trip to see every day by calendar date, with weekday closures and free days
+                        flagged — or leave dates unset and plan by day. Everything saves automatically on this device,
+                        even offline.
                     </p>
                 </div>
                 <div className="plan-head__actions">
@@ -370,10 +371,10 @@ export function PlanPage({
             <section className="extra-ideas" aria-labelledby="extra-ideas-heading">
                 <div className="section-head section-head--compact">
                     <p className="eyebrow">For a longer stay</p>
-                    <h2 id="extra-ideas-heading">Extra ideas for Day 3 and beyond</h2>
+                    <h2 id="extra-ideas-heading">Extra ideas for Day {city.defaultDayCount + 1} and beyond</h2>
                     <p className="section-head__lede">
-                        The starter route covers two days. If you’re staying longer, add these to any date in your trip
-                        — or any day if you haven’t set dates yet.
+                        The starter route covers {pluralize(city.defaultDayCount, 'day', 'days')}. If you’re staying
+                        longer, add these to any date in your trip — or any day if you haven’t set dates yet.
                     </p>
                 </div>
                 <div className="extra-ideas__grid">
