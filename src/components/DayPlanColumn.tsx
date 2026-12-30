@@ -23,7 +23,7 @@ import { formatDayDate } from '../lib/dates';
 import { getPlaceDateStatus } from '../lib/dateStatus';
 import { formatFlightRoute, formatFlightTimes } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
-import { formatKm } from '../lib/geo';
+import { formatKm, type LegInfo } from '../lib/geo';
 import type { DaySummary } from '../lib/itinerary';
 import { entryEndMinutes, formatTimeRange, minutesToTime } from '../lib/schedule';
 import type { Currency, DayId, ExchangeRate, Flight, Hotel, Place, ScheduleEntry } from '../types';
@@ -44,6 +44,27 @@ interface DayPlanColumnProps {
     onRemoveEntry: (entryId: string) => void;
     onOpenDetails: (placeId: string) => void;
     onExplore: () => void;
+}
+
+interface HotelLegConnectorProps {
+    label: string;
+    leg: LegInfo;
+}
+
+function HotelLegConnector({ label, leg }: HotelLegConnectorProps) {
+    return (
+        <li className="timeline__connector-item">
+            <div className="timeline__connector">
+                <BedDouble size={14} aria-hidden="true" />
+                <span>
+                    {label} ·{' '}
+                    {leg.walkable
+                        ? `≈ ${leg.minutes} min walk (${formatKm(leg.routeKm)})`
+                        : `${formatKm(leg.straightKm)} away — take transit or a ride`}
+                </span>
+            </div>
+        </li>
+    );
 }
 
 export function DayPlanColumn({
@@ -96,7 +117,7 @@ export function DayPlanColumn({
             className={`day-plan day-plan--${day}`}
             aria-labelledby={`day-${day}-heading`}
             style={
-                day > 2
+                isExtraDay
                     ? ({
                           '--day-accent': 'var(--amber-ink)',
                           '--day-soft': 'var(--amber-soft)',
@@ -158,17 +179,7 @@ export function DayPlanColumn({
             ) : (
                 <ol className="timeline">
                     {hotel && summary.startLeg ? (
-                        <li className="timeline__connector-item">
-                            <div className="timeline__connector">
-                                <BedDouble size={14} aria-hidden="true" />
-                                <span>
-                                    From your hotel ·{' '}
-                                    {summary.startLeg.walkable
-                                        ? `≈ ${summary.startLeg.minutes} min walk (${formatKm(summary.startLeg.routeKm)})`
-                                        : `${formatKm(summary.startLeg.straightKm)} away — take transit or a ride`}
-                                </span>
-                            </div>
-                        </li>
+                        <HotelLegConnector label="From your hotel" leg={summary.startLeg} />
                     ) : null}
 
                     {dayEntries.map(entry => {
@@ -296,17 +307,7 @@ export function DayPlanColumn({
                     })}
 
                     {hotel && summary.endLeg ? (
-                        <li className="timeline__connector-item">
-                            <div className="timeline__connector">
-                                <BedDouble size={14} aria-hidden="true" />
-                                <span>
-                                    Back to your hotel ·{' '}
-                                    {summary.endLeg.walkable
-                                        ? `≈ ${summary.endLeg.minutes} min walk (${formatKm(summary.endLeg.routeKm)})`
-                                        : `${formatKm(summary.endLeg.straightKm)} away — take transit or a ride`}
-                                </span>
-                            </div>
-                        </li>
+                        <HotelLegConnector label="Back to your hotel" leg={summary.endLeg} />
                     ) : null}
                 </ol>
             )}
