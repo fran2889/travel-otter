@@ -87,6 +87,7 @@ export function DayPlanColumn({
     const meta = city.getDayMeta(day);
     const isExtraDay = day > city.defaultDayCount;
     const dayEntries = entries.filter(entry => placesById[entry.placeId]);
+    const compactHead = isExtraDay || dayEntries.length === 0;
     const legByTarget = new Map(summary.betweenLegs.map(item => [item.toPlaceId, item.leg]));
     const stats = (
         <ul className="day-plan__stats" aria-label={`${meta.label} totals`}>
@@ -125,7 +126,7 @@ export function DayPlanColumn({
                     : undefined
             }
         >
-            {isExtraDay ? (
+            {compactHead ? (
                 <header className="day-plan__head day-plan__head--compact">
                     <h2 id={`day-${day}-heading`}>{date ? `${meta.label} · ${formatDayDate(date)}` : meta.label}</h2>
                     {stats}

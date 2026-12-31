@@ -79,6 +79,7 @@ export function MapPage({
     const {
         favouriteSet,
         scheduleByPlace,
+        plannedIds,
         filteredPlaces: visiblePlaces,
         activeFilterCount,
         patchFilters,
@@ -143,6 +144,7 @@ export function MapPage({
                 places={places}
                 filteredCount={visiblePlaces.length}
                 favouritesCount={favourites.length}
+                plannedCount={plannedIds.size}
                 activeFilterCount={activeFilterCount}
                 patchFilters={patchFilters}
                 onClearFilters={clearMapFilters}

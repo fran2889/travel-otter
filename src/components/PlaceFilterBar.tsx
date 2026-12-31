@@ -1,4 +1,4 @@
-import { Coins, Heart } from 'lucide-react';
+import { CalendarCheck, Coins, Heart } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 import { CATEGORY_LIST } from '../lib/categories';
@@ -14,6 +14,7 @@ interface PlaceFilterBarProps {
     places: readonly Place[];
     filteredCount: number;
     favouritesCount: number;
+    plannedCount?: number;
     activeFilterCount: number;
     patchFilters: (patch: Partial<ExploreFilters>) => void;
     onClearFilters?: () => void;
@@ -28,6 +29,7 @@ export function PlaceFilterBar({
     places,
     filteredCount,
     favouritesCount,
+    plannedCount = 0,
     activeFilterCount,
     patchFilters,
     onClearFilters,
@@ -64,6 +66,16 @@ export function PlaceFilterBar({
                 <Heart size={15} fill={filters.favouritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
                 Favourites
                 <span className="chip__count">{favouritesCount}</span>
+            </button>
+            <button
+                type="button"
+                className={`chip chip--toggle chip--planned${filters.hidePlanned ? ' is-active' : ''}`}
+                aria-pressed={filters.hidePlanned}
+                onClick={() => patchFilters({ hidePlanned: !filters.hidePlanned })}
+            >
+                <CalendarCheck size={15} aria-hidden="true" />
+                Hide planned
+                <span className="chip__count">{plannedCount}</span>
             </button>
         </div>
     );

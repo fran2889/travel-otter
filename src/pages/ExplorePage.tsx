@@ -2,6 +2,7 @@ import {
     ArrowRight,
     BedDouble,
     BusFront,
+    CalendarPlus,
     CalendarRange,
     Check,
     Circle,
@@ -42,6 +43,7 @@ interface ExplorePageProps {
     onToggleFavourite: (placeId: string) => void;
     onQuickAdd: (placeId: string) => void;
     onSchedule: (placeId: string) => void;
+    onApplyRecommendedDays: (days: number) => void;
     onOpenDetails: (placeId: string) => void;
     onOpenTripDatesDialog: () => void;
     onOpenHotelDialog: () => void;
@@ -72,6 +74,7 @@ export function ExplorePage({
     onToggleFavourite,
     onQuickAdd,
     onSchedule,
+    onApplyRecommendedDays,
     onOpenDetails,
     onOpenTripDatesDialog,
     onOpenHotelDialog,
@@ -86,7 +89,9 @@ export function ExplorePage({
     const hasTripDates = tripDates !== null;
     const hasHotel = hotel !== null;
     const hasFlights = flightCount > 0;
-    const allSetUp = hasTripDates && hasHotel && hasFlights;
+    const hasPlan = schedule.length > 0;
+    const recommendedDayCount = useMemo(() => new Set(defaultSchedule.map(entry => entry.day)).size, [defaultSchedule]);
+    const allSetUp = hasTripDates && hasHotel && hasFlights && hasPlan;
     const sightsAndMuseumsCount = useMemo(
         () => places.filter(place => place.category === 'sights' || place.category === 'museums').length,
         [places]
@@ -97,7 +102,7 @@ export function ExplorePage({
     );
     const curated = useMemo(() => summarizePlan(defaultSchedule, placesById), [defaultSchedule, placesById]);
     const HeroArt = city.heroArt;
-    const { favouriteSet, scheduleByPlace, filteredPlaces, activeFilterCount, patchFilters, clearFilters } =
+    const { favouriteSet, scheduleByPlace, plannedIds, filteredPlaces, activeFilterCount, patchFilters, clearFilters } =
         usePlaceFilters({
             places,
             favourites,
@@ -211,7 +216,8 @@ export function ExplorePage({
                             <p className="eyebrow">First-run checklist</p>
                             <h2 id="setup-heading">Set up your trip</h2>
                             <p className="setup-card__lede">
-                                Add your dates, hotel and flights to get date-aware plans and door-to-door estimates.
+                                Add your dates, hotel, flights and starting plan to get date-aware plans and
+                                door-to-door estimates.
                             </p>
                         </div>
                         <button
@@ -271,6 +277,46 @@ export function ExplorePage({
                                 {hasFlights ? 'View flights' : 'Add flights'}
                             </button>
                         </li>
+                        <li className={`setup-item${hasPlan ? ' is-done' : ''}`}>
+                            <span className="setup-item__icon" aria-hidden="true">
+                                {hasPlan ? <Check size={16} /> : <Circle size={16} />}
+                            </span>
+                            <span className="setup-item__text">
+                                <strong>Starter plan</strong>
+                                <span className="setup-item__status">{hasPlan ? 'Done' : 'Not done'}</span>
+                            </span>
+                            {hasPlan ? (
+                                <button
+                                    type="button"
+                                    className="btn btn--secondary btn--sm"
+                                    onClick={() => navigate('plan')}
+                                >
+                                    <CalendarRange size={14} aria-hidden="true" />
+                                    View plan
+                                </button>
+                            ) : (
+                                <div className="setup-item__actions">
+                                    <button
+                                        type="button"
+                                        className="btn btn--secondary btn--sm"
+                                        onClick={() => onApplyRecommendedDays(1)}
+                                    >
+                                        <CalendarPlus size={14} aria-hidden="true" />
+                                        Add one day
+                                    </button>
+                                    {recommendedDayCount > 1 ? (
+                                        <button
+                                            type="button"
+                                            className="btn btn--secondary btn--sm"
+                                            onClick={() => onApplyRecommendedDays(recommendedDayCount)}
+                                        >
+                                            <CalendarPlus size={14} aria-hidden="true" />
+                                            Add two days
+                                        </button>
+                                    ) : null}
+                                </div>
+                            )}
+                        </li>
                     </ul>
                 </section>
             ) : null}
@@ -289,11 +335,14 @@ export function ExplorePage({
                         return (
                             <article key={day} className={`day-card day-card--${day}`}>
                                 <span className="day-card__number" aria-hidden="true" />
-                                <p className="eyebrow">{meta.label} · starter plan</p>
+                                <p className="eyebrow">{meta.label} · recommended plan</p>
                                 <h3>{meta.title}</h3>
                                 <p className="day-card__kicker">{meta.kicker}</p>
                                 <p className="day-card__summary">{meta.summary}</p>
-                                <ul className="day-card__stats" aria-label={`${meta.label} starter plan at a glance`}>
+                                <ul
+                                    className="day-card__stats"
+                                    aria-label={`${meta.label} recommended plan at a glance`}
+                                >
                                     <li>
                                         <CalendarRange size={15} aria-hidden="true" />
                                         {pluralize(stats.stopCount, 'stop', 'stops')}
@@ -323,7 +372,7 @@ export function ExplorePage({
                         <p className="day-card__kicker">{city.copy.extraDaysKicker}</p>
                         <p className="day-card__summary">
                             Staying longer? Pick from {optionalIdeas.length} extra ideas and add them to whichever date
-                            suits — or keep the two starter days exactly as they are.
+                            suits — or keep the two recommended days exactly as they are.
                         </p>
                         <ul className="day-card__stats" aria-label="Extra day ideas at a glance">
                             <li>
@@ -361,6 +410,7 @@ export function ExplorePage({
                     places={places}
                     filteredCount={filteredPlaces.length}
                     favouritesCount={favourites.length}
+                    plannedCount={plannedIds.size}
                     activeFilterCount={activeFilterCount}
                     patchFilters={patchFilters}
                 />

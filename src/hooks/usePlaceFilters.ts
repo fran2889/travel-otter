@@ -24,9 +24,10 @@ export function usePlaceFilters({
 }: UsePlaceFiltersOptions) {
     const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
     const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
+    const plannedIds = useMemo(() => new Set(scheduleByPlace.keys()), [scheduleByPlace]);
     const filteredPlaces = useMemo(
-        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, currency, exchangeRate }),
-        [places, filters, favouriteSet, currency, exchangeRate]
+        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, plannedIds, currency, exchangeRate }),
+        [places, filters, favouriteSet, plannedIds, currency, exchangeRate]
     );
     const activeFilterCount = countActiveFilters(filters);
 
@@ -38,5 +39,5 @@ export function usePlaceFilters({
         onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
     };
 
-    return { favouriteSet, scheduleByPlace, filteredPlaces, activeFilterCount, patchFilters, clearFilters };
+    return { favouriteSet, scheduleByPlace, plannedIds, filteredPlaces, activeFilterCount, patchFilters, clearFilters };
 }

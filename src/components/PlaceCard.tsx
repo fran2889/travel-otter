@@ -1,4 +1,4 @@
-import { Clock, MapPin, Navigation } from 'lucide-react';
+import { CalendarCheck, Clock, MapPin, Navigation } from 'lucide-react';
 
 import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
@@ -36,11 +36,20 @@ export function PlaceCard({
     const fromHotel = distanceFromHotel(hotel, place);
 
     return (
-        <article className={`place-card${isFavourite ? ' is-favourite' : ''}`} style={categoryStyle(meta)}>
+        <article
+            className={`place-card${isFavourite ? ' is-favourite' : ''}${scheduleEntry ? ' is-planned' : ''}`}
+            style={categoryStyle(meta)}
+        >
             <FavouriteButton place={place} isFavourite={isFavourite} onToggle={onToggleFavourite} />
 
             <div className="place-card__top">
                 <CategoryBadge meta={meta} />
+                {scheduleEntry ? (
+                    <span className="badge badge--planned">
+                        <CalendarCheck size={13} aria-hidden="true" />
+                        Planned
+                    </span>
+                ) : null}
                 <CostBadge place={place} currency={currency} exchangeRate={exchangeRate} />
             </div>
 

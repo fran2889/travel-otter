@@ -2,6 +2,7 @@ import {
     ArrowRight,
     BedDouble,
     CalendarDays,
+    CalendarPlus,
     CalendarRange,
     CheckCircle2,
     Clock,
@@ -28,7 +29,7 @@ import { formatTripDateRange, formatTripLength, getDayDate, getDayIds } from '..
 import { formatFlightDate, getFlightPlanDate, sortFlights } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
-import { findOverlappingEntryIds, isCuratedPlan, sortSchedule } from '../lib/schedule';
+import { findOverlappingEntryIds, matchedRecommendedDays, recommendedDayIds, sortSchedule } from '../lib/schedule';
 import type { Currency, DayId, ExchangeRate, Flight, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
 
 interface PlanPageProps {
@@ -40,6 +41,7 @@ interface PlanPageProps {
     exchangeRate: ExchangeRate;
     onOpenSchedule: (placeId: string) => void;
     onRemoveEntry: (entryId: string) => void;
+    onApplyRecommendedDays: (days: number) => void;
     onResetPlan: () => void;
     onOpenDetails: (placeId: string) => void;
     onExploreSearch: () => void;
@@ -57,6 +59,7 @@ export function PlanPage({
     exchangeRate,
     onOpenSchedule,
     onRemoveEntry,
+    onApplyRecommendedDays,
     onResetPlan,
     onOpenDetails,
     onExploreSearch,
@@ -72,7 +75,19 @@ export function PlanPage({
         () => summarizePlan(schedule, placesById, hotel, dayIds),
         [schedule, placesById, hotel, dayIds]
     );
-    const curated = isCuratedPlan(schedule, city.defaultSchedule);
+    const recommendedDays = useMemo(() => recommendedDayIds(city.defaultSchedule), [city.defaultSchedule]);
+    const matchedDays = matchedRecommendedDays(schedule, city.defaultSchedule);
+    const nextRecommendedDay = recommendedDays[matchedDays];
+    const hasPlan = schedule.length > 0;
+    const recommended = useMemo(
+        () =>
+            recommendedDays.map(day => ({
+                day,
+                meta: city.getDayMeta(day),
+                stats: summarizeDay(city.defaultSchedule, day, placesById),
+            })),
+        [city, placesById, recommendedDays]
+    );
 
     const sortedEntries = useMemo(() => sortSchedule(schedule), [schedule]);
     const outOfRangeEntries = useMemo(
@@ -136,26 +151,42 @@ export function PlanPage({
                     </p>
                     <h1>Your days, your way</h1>
                     <p className="page-head__lede">
-                        Start from the curated two-day route, then shape the rest of your stay. Set your dates in Trip
-                        to see every day by calendar date, with weekday closures and free days flagged — or leave dates
-                        unset and plan by day. Everything saves automatically on this device, even offline.
+                        Start blank or add the city’s recommended route, a day at a time, then shape the rest of your
+                        stay. Set your dates in Trip to see every day by calendar date, with weekday closures and free
+                        days flagged — or leave dates unset and plan by day. Everything saves automatically on this
+                        device, even offline.
                     </p>
                 </div>
                 <div className="plan-head__actions">
-                    {curated ? (
+                    {!hasPlan ? null : matchedDays === recommendedDays.length && matchedDays > 0 ? (
                         <p className="plan-curated-note">
                             <CheckCircle2 size={16} aria-hidden="true" />
-                            Using the curated starter plan
+                            Using the recommended {recommendedDays.length === 1 ? 'Day 1' : 'two-day'} plan
                         </p>
+                    ) : matchedDays > 0 && nextRecommendedDay !== undefined ? (
+                        <>
+                            <p className="plan-curated-note">
+                                <CheckCircle2 size={16} aria-hidden="true" />
+                                Recommended Day {matchedDays} added
+                            </p>
+                            <button
+                                type="button"
+                                className="btn btn--secondary"
+                                onClick={() => onApplyRecommendedDays(nextRecommendedDay)}
+                            >
+                                <Plus size={16} aria-hidden="true" />
+                                Add Day {nextRecommendedDay}
+                            </button>
+                        </>
                     ) : (
                         <button
                             type="button"
                             className="btn btn--secondary"
                             onClick={onResetPlan}
-                            title={`Restore the original ${city.defaultSchedule.length}-stop starter plan`}
+                            title={`Restore the ${city.defaultSchedule.length}-stop recommended plan`}
                         >
                             <RotateCcw size={16} aria-hidden="true" />
-                            Reset to curated plan
+                            Restore recommended plan
                         </button>
                     )}
                 </div>
@@ -275,6 +306,59 @@ export function PlanPage({
                 </div>
             </div>
 
+            {!hasPlan ? (
+                <section className="starter-plan" aria-labelledby="starter-plan-heading">
+                    <div className="section-head section-head--compact">
+                        <p className="eyebrow">Start here</p>
+                        <h2 id="starter-plan-heading">Your plan is blank</h2>
+                        <p className="section-head__lede">
+                            Add the recommended{' '}
+                            {recommendedDays.length === 1 ? 'first day' : `first ${recommendedDays.length} days`} as a
+                            starting point, or build your own from the shortlist. Every stop stays editable.
+                        </p>
+                    </div>
+                    <div className="starter-plan__grid">
+                        {recommended.map(({ day, meta, stats }) => (
+                            <article key={day} className={`starter-day starter-day--${day}`}>
+                                <p className="eyebrow">{meta.label} · recommended</p>
+                                <h3>{meta.title}</h3>
+                                <p className="starter-day__kicker">{meta.kicker}</p>
+                                <p className="starter-day__summary">{meta.summary}</p>
+                                <ul
+                                    className="day-card__stats"
+                                    aria-label={`${meta.label} recommended plan at a glance`}
+                                >
+                                    <li>
+                                        <CalendarRange size={15} aria-hidden="true" />
+                                        {pluralize(stats.stopCount, 'stop', 'stops')}
+                                    </li>
+                                    <li>
+                                        <Footprints size={15} aria-hidden="true" />≈ {stats.walkKm.toFixed(1)} km on
+                                        foot
+                                    </li>
+                                </ul>
+                            </article>
+                        ))}
+                    </div>
+                    <div className="starter-plan__actions">
+                        <button type="button" className="btn btn--primary" onClick={() => onApplyRecommendedDays(1)}>
+                            <CalendarPlus size={16} aria-hidden="true" />
+                            Add one day
+                        </button>
+                        {recommendedDays.length > 1 ? (
+                            <button
+                                type="button"
+                                className="btn btn--secondary"
+                                onClick={() => onApplyRecommendedDays(recommendedDays.length)}
+                            >
+                                <CalendarPlus size={16} aria-hidden="true" />
+                                Add two days
+                            </button>
+                        ) : null}
+                    </div>
+                </section>
+            ) : null}
+
             <div className="plan-days">
                 {dayIds.map(day => {
                     const date = getDayDate(tripDates, day);
@@ -372,8 +456,8 @@ export function PlanPage({
                     <p className="eyebrow">For a longer stay</p>
                     <h2 id="extra-ideas-heading">Extra ideas for Day 3 and beyond</h2>
                     <p className="section-head__lede">
-                        The starter route covers two days. If you’re staying longer, add these to any date in your trip
-                        — or any day if you haven’t set dates yet.
+                        The recommended route covers two days. If you’re staying longer, add these to any date in your
+                        trip — or any day if you haven’t set dates yet.
                     </p>
                 </div>
                 <div className="extra-ideas__grid">
