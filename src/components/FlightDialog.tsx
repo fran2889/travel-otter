@@ -1,7 +1,8 @@
 import { AlertTriangle, CalendarCheck, PlaneLanding, PlaneTakeoff, Trash2, X } from 'lucide-react';
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
+import { useListboxNavigation } from '../hooks/useListboxNavigation';
 import type { AirportOption } from '../lib/airportSearch';
 import { isValidIsoDate } from '../lib/dates';
 import {
@@ -13,6 +14,7 @@ import {
 } from '../lib/flights';
 import { isValidTime } from '../lib/schedule';
 import type { Flight, FlightDirection, TripDates } from '../types';
+import { ComboboxListbox } from './ComboboxListbox';
 import { Modal } from './Modal';
 
 type FieldKey = 'flightNumber' | 'city' | 'date' | 'departureTime' | 'arrivalTime';
@@ -124,44 +126,22 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
         setActiveSuggestion(-1);
     };
 
-    const handleCityKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Escape') {
-            if (cityListOpen) {
-                event.preventDefault();
-                event.stopPropagation();
-                setCityListOpen(false);
-            }
-            return;
-        }
-
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            if (!airportSearch) return;
-            if (!cityListOpen || citySuggestions.length === 0) {
-                const results = airportSearch.searchAirports(city);
-                if (results.length > 0) {
-                    event.preventDefault();
-                    setCitySuggestions(results);
-                    setCityListOpen(true);
-                    setActiveSuggestion(event.key === 'ArrowDown' ? 0 : results.length - 1);
-                }
-                return;
-            }
-            event.preventDefault();
-            setActiveSuggestion(previous => {
-                const current = previous < 0 ? 0 : previous;
-                return event.key === 'ArrowDown'
-                    ? (current + 1) % citySuggestions.length
-                    : (current - 1 + citySuggestions.length) % citySuggestions.length;
-            });
-        } else if (event.key === 'Enter') {
-            if (showSuggestions && activeAirport) {
-                event.preventDefault();
-                selectAirport(activeAirport);
-            }
-        } else if (event.key === 'Tab') {
-            setCityListOpen(false);
-        }
-    };
+    const handleCityKeyDown = useListboxNavigation({
+        items: citySuggestions,
+        isOpen: cityListOpen,
+        activeIndex: activeSuggestion,
+        setOpen: setCityListOpen,
+        setActiveIndex: setActiveSuggestion,
+        onSelect: selectAirport,
+        resolveArrowItems: () => {
+            if (!airportSearch) return null;
+            if (cityListOpen && citySuggestions.length > 0) return citySuggestions;
+            const results = airportSearch.searchAirports(city);
+            if (results.length === 0) return null;
+            setCitySuggestions(results);
+            return results;
+        },
+    });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -331,23 +311,19 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
                         />
 
                         {showSuggestions ? (
-                            <ul
+                            <ComboboxListbox
                                 id="flight-city-listbox"
+                                label="Airport suggestions"
                                 className="airport-suggestions"
-                                role="listbox"
-                                aria-label="Airport suggestions"
-                            >
-                                {citySuggestions.map((option, index) => (
-                                    <li
-                                        key={option.iata}
-                                        id={`flight-city-option-${option.iata}`}
-                                        role="option"
-                                        aria-selected={index === activeSuggestion}
-                                        className={`airport-option${index === activeSuggestion ? ' is-active' : ''}`}
-                                        onMouseDown={event => event.preventDefault()}
-                                        onMouseEnter={() => setActiveSuggestion(index)}
-                                        onClick={() => selectAirport(option)}
-                                    >
+                                optionClassName="airport-option"
+                                options={citySuggestions}
+                                activeIndex={activeSuggestion}
+                                getOptionId={option => `flight-city-option-${option.iata}`}
+                                getOptionKey={option => option.iata}
+                                onActiveIndexChange={setActiveSuggestion}
+                                onSelect={selectAirport}
+                                renderOption={option => (
+                                    <>
                                         <span className="airport-option__code">{option.iata}</span>
                                         <span className="airport-option__text">
                                             <strong>{option.name}</strong>
@@ -355,9 +331,9 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
                                                 {option.city}, {option.country}
                                             </small>
                                         </span>
-                                    </li>
-                                ))}
-                            </ul>
+                                    </>
+                                )}
+                            />
                         ) : cityListOpen && city.trim() !== '' ? (
                             <p className="airport-empty" role="status">
                                 No European airports match “{city.trim()}” — keep typing to enter it manually.

@@ -1,10 +1,21 @@
 import type { CityBounds } from '../cities/types';
+import type { Hotel } from '../types';
 
 export interface GeocodeResult {
     name: string;
     address: string;
     lat: number;
     lng: number;
+}
+
+/** Human-readable coordinate pair used when no address is available. */
+export function formatCoordinates(lat: number, lng: number): string {
+    return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+}
+
+/** Fallback hotel at raw coordinates, used when reverse geocoding is unavailable. */
+export function hotelFromCoordinates(lat: number, lng: number, name = 'Dropped pin'): Hotel {
+    return { name, address: formatCoordinates(lat, lng), lat, lng };
 }
 
 const NOMINATIM_BASE = 'https://nominatim.openstreetmap.org';
@@ -42,7 +53,7 @@ function toResult(item: NominatimPlace, fallbackName: string): GeocodeResult | n
     const name = pickName(item, lat, lng, fallbackName);
     let address = item.display_name?.trim();
     if (address === undefined || address.length === 0) {
-        address = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        address = formatCoordinates(lat, lng);
     }
     return { name, address, lat, lng };
 }
@@ -102,12 +113,5 @@ export async function reverseGeocode(lat: number, lng: number, signal?: AbortSig
     }
     const item = (await response.json()) as NominatimPlace;
     const result = toResult(item, 'Dropped pin');
-    return (
-        result ?? {
-            name: 'Dropped pin',
-            address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-            lat,
-            lng,
-        }
-    );
+    return result ?? hotelFromCoordinates(lat, lng);
 }

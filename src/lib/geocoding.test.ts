@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { warsaw } from '../cities/warsaw';
-import { reverseGeocode, searchCity } from './geocoding';
+import { formatCoordinates, hotelFromCoordinates, reverseGeocode, searchCity } from './geocoding';
 
 const BOUNDS = warsaw.map.bounds;
 
@@ -14,6 +14,28 @@ function jsonResponse(payload: unknown, status = 200): Response {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+});
+
+describe('coordinate fallbacks', () => {
+    it('formats coordinates with five decimals', () => {
+        expect(formatCoordinates(52.25, 21.01)).toBe('52.25000, 21.01000');
+        expect(formatCoordinates(-1.2, 5)).toBe('-1.20000, 5.00000');
+    });
+
+    it('builds a fallback hotel from coordinates with a default or custom name', () => {
+        expect(hotelFromCoordinates(52.25, 21.01)).toEqual({
+            name: 'Dropped pin',
+            address: '52.25000, 21.01000',
+            lat: 52.25,
+            lng: 21.01,
+        });
+        expect(hotelFromCoordinates(52.25, 21.01, 'My location')).toEqual({
+            name: 'My location',
+            address: '52.25000, 21.01000',
+            lat: 52.25,
+            lng: 21.01,
+        });
+    });
 });
 
 describe('searchCity', () => {

@@ -10,6 +10,12 @@ export interface ServiceWorkerCallbacks {
     onUpdateAvailable: (reload: () => void) => void;
 }
 
+function checkForUpdate(registration: ServiceWorkerRegistration): void {
+    registration.update().catch(() => {
+        // Offline: the next check retries.
+    });
+}
+
 /**
  * Register the Workbox service worker in production builds.
  * The app shell, fonts and icons are precached; map tiles use a runtime cache.
@@ -30,16 +36,10 @@ export function registerServiceWorker({ onOfflineReady, onUpdateAvailable }: Ser
             },
             onRegisteredSW(_swScriptUrl, registration) {
                 if (!registration) return;
-                window.setInterval(() => {
-                    registration.update().catch(() => {
-                        // Offline: the next check retries.
-                    });
-                }, UPDATE_CHECK_INTERVAL_MS);
+                window.setInterval(() => checkForUpdate(registration), UPDATE_CHECK_INTERVAL_MS);
                 document.addEventListener('visibilitychange', () => {
                     if (document.visibilityState !== 'visible') return;
-                    registration.update().catch(() => {
-                        // Offline: the next check retries.
-                    });
+                    checkForUpdate(registration);
                 });
             },
             onRegisterError(error) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CITY_ID } from '../cities/registry';
-import { formatRoute, parseRoute } from './routing';
+import { formatRoute, isTabId, parseRoute } from './routing';
 
 describe('app route parsing', () => {
     it('parses city and tab from the hash', () => {
@@ -19,5 +19,11 @@ describe('app route parsing', () => {
 
     it('formats a canonical city/tab hash', () => {
         expect(formatRoute('warsaw', 'essentials')).toBe('#/warsaw/essentials');
+    });
+
+    it('recognizes only known tab ids', () => {
+        expect(isTabId('map')).toBe(true);
+        expect(isTabId('explore')).toBe(true);
+        expect(isTabId('nope')).toBe(false);
     });
 });

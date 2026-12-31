@@ -1,9 +1,10 @@
-import { CalendarDays, Compass, Info, Luggage, Map as MapIcon, MapPin, TriangleAlert, WifiOff } from 'lucide-react';
+import { Info, MapPin, TriangleAlert, WifiOff } from 'lucide-react';
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import type { CityMeta } from '../cities/types';
 import { formatExchangeRateDescription, isExchangeRateStale } from '../lib/currency';
+import { TAB_META } from '../lib/tabs';
 import type { Currency, ExchangeRate, TabId } from '../types';
 
 const BASE_URL = import.meta.env.BASE_URL;
@@ -23,14 +24,6 @@ interface AppHeaderProps {
 const CURRENCY_OPTIONS: Array<{ id: Currency; label: string; ariaLabel: string }> = [
     { id: 'PLN', label: 'zł', ariaLabel: 'Show prices in Polish złoty' },
     { id: 'EUR', label: '€', ariaLabel: 'Show prices in euros' },
-];
-
-const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof Compass }> = [
-    { id: 'explore', label: 'Explore', icon: Compass },
-    { id: 'map', label: 'Map', icon: MapIcon },
-    { id: 'trip', label: 'Trip', icon: Luggage },
-    { id: 'plan', label: 'My plan', icon: CalendarDays },
-    { id: 'essentials', label: 'Essentials', icon: Info },
 ];
 
 export function AppHeader({
@@ -101,7 +94,7 @@ export function AppHeader({
 
                     <div className="site-header__tools">
                         <nav className="primary-nav" aria-label="Primary">
-                            {NAV_ITEMS.map(item => {
+                            {TAB_META.map(item => {
                                 const Icon = item.icon;
                                 const active = tab === item.id;
                                 return (
@@ -220,7 +213,7 @@ export function AppHeader({
             </header>
 
             <nav className="mobile-nav" aria-label="Primary mobile">
-                {NAV_ITEMS.map(item => {
+                {TAB_META.map(item => {
                     const Icon = item.icon;
                     const active = tab === item.id;
                     return (

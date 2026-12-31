@@ -2,7 +2,7 @@ export type Category = 'sights' | 'museums' | 'events' | 'food' | 'outdoors' | '
 
 export type CostKind = 'free' | 'free-day' | 'paid' | 'tip';
 
-export type TabId = 'explore' | 'map' | 'trip' | 'plan' | 'essentials';
+export type { TabId } from './lib/tabs';
 
 /** Trip days are numbered from 1; calendar dates are derived from the trip range. */
 export type DayId = number;
