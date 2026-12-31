@@ -1,12 +1,9 @@
-import { CalendarCheck, CalendarDays, CalendarPlus, Clock, Heart, MapPin, Navigation, Pencil } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { CalendarCheck, Clock, MapPin, Navigation } from 'lucide-react';
 
-import { CATEGORY_META } from '../lib/categories';
-import { convertMoneyText } from '../lib/currency';
-import { formatDayReference } from '../lib/dates';
-import { formatDuration } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { CATEGORY_META, categoryStyle } from '../lib/categories';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import type { Currency, ExchangeRate, Hotel, Place, ScheduleEntry, TripDates } from '../types';
+import { CategoryBadge, CostBadge, FavouriteButton, PlaceTimingMeta, PlanActions } from './PlacePrimitives';
 
 interface PlaceCardProps {
     place: Place;
@@ -36,35 +33,24 @@ export function PlaceCard({
     onOpenDetails,
 }: PlaceCardProps) {
     const meta = CATEGORY_META[place.category];
-    const Icon = meta.icon;
     const fromHotel = distanceFromHotel(hotel, place);
 
-    const style = {
-        '--cat-color': meta.color,
-        '--cat-soft': meta.soft,
-        '--cat-ink': meta.ink,
-    } as CSSProperties;
-
     return (
-        <article className={`place-card${isFavourite ? ' is-favourite' : ''}`} style={style}>
-            <button
-                type="button"
-                className={`icon-btn heart-btn${isFavourite ? ' is-active' : ''}`}
-                aria-pressed={isFavourite}
-                aria-label={isFavourite ? `Remove ${place.name} from favourites` : `Save ${place.name} to favourites`}
-                onClick={() => onToggleFavourite(place.id)}
-            >
-                <Heart size={19} fill={isFavourite ? 'currentColor' : 'none'} aria-hidden="true" />
-            </button>
+        <article
+            className={`place-card${isFavourite ? ' is-favourite' : ''}${scheduleEntry ? ' is-planned' : ''}`}
+            style={categoryStyle(meta)}
+        >
+            <FavouriteButton place={place} isFavourite={isFavourite} onToggle={onToggleFavourite} />
 
             <div className="place-card__top">
-                <span className="badge badge--category">
-                    <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
-                    {meta.label}
-                </span>
-                <span className={`cost-badge cost-badge--${place.costKind}`}>
-                    {convertMoneyText(place.costLabel, currency, exchangeRate)}
-                </span>
+                <CategoryBadge meta={meta} />
+                {scheduleEntry ? (
+                    <span className="badge badge--planned">
+                        <CalendarCheck size={13} aria-hidden="true" />
+                        Planned
+                    </span>
+                ) : null}
+                <CostBadge place={place} currency={currency} exchangeRate={exchangeRate} />
             </div>
 
             <h3 className="place-card__title">
@@ -93,63 +79,24 @@ export function PlaceCard({
                     <MapPin size={14} aria-hidden="true" />
                     {place.area}
                 </span>
-                {place.eventDate ? (
-                    <span className="meta-item meta-item--event">
-                        <CalendarDays size={14} aria-hidden="true" />
-                        {place.eventDate}
-                    </span>
-                ) : (
-                    <span className="meta-item">
-                        <Clock size={14} aria-hidden="true" />
-                        {formatDuration(place.durationMin)}
-                    </span>
-                )}
+                <PlaceTimingMeta place={place} className="meta-item" eventClassName="meta-item--event" />
                 {fromHotel ? (
                     <span className="meta-item meta-item--hotel">
                         <Navigation size={13} aria-hidden="true" />
-                        {fromHotel.walkable
-                            ? `${fromHotel.minutes} min walk from hotel`
-                            : `${fromHotel.km.toFixed(1)} km from hotel`}
+                        {formatHotelDistance(fromHotel, { fromLabel: 'hotel' })}
                     </span>
                 ) : null}
             </div>
 
             <div className="place-card__footer">
-                {scheduleEntry ? (
-                    <button
-                        type="button"
-                        className="btn btn--plan btn--sm is-scheduled"
-                        onClick={() => onSchedule(place.id)}
-                        aria-label={`Edit schedule for ${place.name} — ${formatDayReference(scheduleEntry.day, tripDates)} at ${scheduleEntry.time}`}
-                    >
-                        <CalendarCheck size={16} aria-hidden="true" />
-                        <span>
-                            {formatDayReference(scheduleEntry.day, tripDates)} · {scheduleEntry.time}
-                        </span>
-                        <Pencil size={12} aria-hidden="true" />
-                    </button>
-                ) : (
-                    <>
-                        <button
-                            type="button"
-                            className="btn btn--plan btn--sm"
-                            onClick={() => onQuickAdd(place.id)}
-                            aria-label={`Add ${place.name} to your plan`}
-                        >
-                            <CalendarPlus size={16} aria-hidden="true" />
-                            <span>Add to plan</span>
-                        </button>
-                        <button
-                            type="button"
-                            className="text-link"
-                            onClick={() => onSchedule(place.id)}
-                            aria-label={`Choose day and time for ${place.name}`}
-                        >
-                            <CalendarDays size={15} aria-hidden="true" />
-                            Choose day &amp; time
-                        </button>
-                    </>
-                )}
+                <PlanActions
+                    variant="card"
+                    place={place}
+                    scheduleEntry={scheduleEntry}
+                    tripDates={tripDates}
+                    onQuickAdd={onQuickAdd}
+                    onSchedule={onSchedule}
+                />
             </div>
         </article>
     );

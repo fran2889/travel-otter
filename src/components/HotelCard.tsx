@@ -8,20 +8,12 @@ interface HotelCardProps {
     onPickOnMap: () => void;
     onRemove?: () => void;
     onShowOnMap?: () => void;
-    compact?: boolean;
 }
 
-export function HotelCard({
-    hotel,
-    onOpenDialog,
-    onPickOnMap,
-    onRemove,
-    onShowOnMap,
-    compact = false,
-}: HotelCardProps) {
+export function HotelCard({ hotel, onOpenDialog, onPickOnMap, onRemove, onShowOnMap }: HotelCardProps) {
     if (!hotel) {
         return (
-            <div className={`hotel-card hotel-card--empty${compact ? ' hotel-card--compact' : ''}`}>
+            <div className="hotel-card hotel-card--empty">
                 <div className="hotel-card__icon hotel-card__icon--soft" aria-hidden="true">
                     <BedDouble size={22} />
                 </div>
@@ -48,7 +40,7 @@ export function HotelCard({
     }
 
     return (
-        <div className={`hotel-card${compact ? ' hotel-card--compact' : ''}`}>
+        <div className="hotel-card">
             <div className="hotel-card__icon" aria-hidden="true">
                 <BedDouble size={22} />
             </div>

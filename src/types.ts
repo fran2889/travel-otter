@@ -164,5 +164,6 @@ export interface ExploreFilters {
     category: 'all' | Category;
     freeOnly: boolean;
     favouritesOnly: boolean;
+    hidePlanned: boolean;
     query: string;
 }

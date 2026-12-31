@@ -24,6 +24,13 @@ export function defineCity(data: CityData): City {
         }
     }
 
+    const recommendedDays = [...new Set(data.defaultSchedule.map(entry => entry.day))].sort((a, b) => a - b);
+    recommendedDays.forEach((day, index) => {
+        if (day !== index + 1) {
+            throw new Error(`City "${data.id}" recommended days must be contiguous starting at Day 1`);
+        }
+    });
+
     const defaultDayCount = Math.max(2, ...data.defaultSchedule.map(entry => entry.day));
 
     return {

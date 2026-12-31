@@ -1,4 +1,5 @@
 import type { Currency, ExchangeRate } from '../types';
+import { formatDayMonthYear, isValidIsoDate } from './dates';
 import { formatPln } from './format';
 
 /**
@@ -23,7 +24,6 @@ const FETCH_TIMEOUT_MS = 8000;
 
 const MIN_PLAUSIBLE_RATE = 0.5;
 const MAX_PLAUSIBLE_RATE = 20;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Bundled fallback used before the first successful refresh (or offline on a
@@ -93,7 +93,8 @@ export function formatCostRange(
 ): string {
     if (minPln === maxPln) return formatMoney(minPln, currency, rate);
     if (currency === 'PLN') {
-        return `${new Intl.NumberFormat('en-US').format(minPln)}–${maxPln} zł`;
+        const min = formatPln(minPln).replace(/ zł$/, '');
+        return `${min}–${formatPln(maxPln)}`;
     }
     return `${formatMoney(minPln, currency, rate)}–${formatMoney(maxPln, currency, rate)}`;
 }
@@ -101,10 +102,6 @@ export function formatCostRange(
 const PLN_AMOUNT_PATTERN = /(\d[\d,]*(?:\.\d+)?(?:\s*(?:–|—|-|\/)\s*\d[\d,]*(?:\.\d+)?)?)\s*zł(?![\p{L}\d])/gu;
 const GROUP_SEPARATOR = /(\s*(?:–|—|-|\/)\s*)/;
 const NUMBER_TOKEN = /^\d[\d,]*(?:\.\d+)?$/;
-
-function formatEurToken(amountPln: number, rate: ExchangeRate): string {
-    return `€${twoDecimals.format(convertPlnToEur(amountPln, rate))}`;
-}
 
 /**
  * Convert złoty amounts embedded in prose copy (price notes, tips, badges)
@@ -121,7 +118,7 @@ export function convertMoneyText(text: string, currency: Currency, rate: Exchang
         group
             .split(GROUP_SEPARATOR)
             .map(part =>
-                NUMBER_TOKEN.test(part) ? formatEurToken(Number.parseFloat(part.replace(/,/g, '')), safe) : part
+                NUMBER_TOKEN.test(part) ? formatMoney(Number.parseFloat(part.replace(/,/g, '')), 'EUR', safe) : part
             )
             .join('')
     );
@@ -132,21 +129,10 @@ export function formatExchangeRate(rate: ExchangeRate): string {
     return `€1 = ${safeRate(rate).plnPerEur.toFixed(4)} zł`;
 }
 
-function formatRateDate(date: string): string {
-    if (!DATE_PATTERN.test(date)) return date;
-    const [year, month, day] = date.split('-').map(Number);
-    return new Intl.DateTimeFormat('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-    }).format(new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)));
-}
-
 /** "€1 = 4.4470 zł · National Bank of Poland, 18 Dec 2026" */
 export function formatExchangeRateDescription(rate: ExchangeRate): string {
     const safe = safeRate(rate);
-    return `${formatExchangeRate(safe)} · ${safe.source}, ${formatRateDate(safe.date)}`;
+    return `${formatExchangeRate(safe)} · ${safe.source}, ${formatDayMonthYear(safe.date)}`;
 }
 
 function localDateKey(date: Date): string {
@@ -175,7 +161,7 @@ export function sanitizeExchangeRate(value: unknown): ExchangeRate | null {
     if (typeof value !== 'object' || value === null) return null;
     const candidate = value as Partial<ExchangeRate>;
     if (!isPlausibleRate(candidate.plnPerEur)) return null;
-    if (typeof candidate.date !== 'string' || !DATE_PATTERN.test(candidate.date)) return null;
+    if (typeof candidate.date !== 'string' || !isValidIsoDate(candidate.date)) return null;
     if (typeof candidate.source !== 'string' || candidate.source.trim() === '') return null;
     if (typeof candidate.fetchedAt !== 'string') return null;
     if (Number.isNaN(new Date(candidate.fetchedAt).getTime())) return null;
@@ -217,7 +203,7 @@ function parseNbp(payload: unknown): ExchangeRate | null {
     if (!Array.isArray(rates) || rates.length === 0) return null;
     const first = rates[0] as { mid?: unknown; effectiveDate?: unknown } | undefined;
     if (!isPlausibleRate(first?.mid)) return null;
-    if (typeof first.effectiveDate !== 'string' || !DATE_PATTERN.test(first.effectiveDate)) {
+    if (typeof first.effectiveDate !== 'string' || !isValidIsoDate(first.effectiveDate)) {
         return null;
     }
     return {
@@ -246,7 +232,7 @@ function parseFrankfurter(payload: unknown): ExchangeRate | null {
           : null;
     if (rate === null) return null;
     if (candidate.quote !== undefined && candidate.quote !== 'PLN') return null;
-    if (typeof candidate.date !== 'string' || !DATE_PATTERN.test(candidate.date)) return null;
+    if (typeof candidate.date !== 'string' || !isValidIsoDate(candidate.date)) return null;
     return {
         plnPerEur: rate,
         date: candidate.date,

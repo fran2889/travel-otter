@@ -16,9 +16,12 @@ import {
     getSuggestedSlot,
     getSuggestedTime,
     isValidTime,
+    matchedRecommendedDays,
     minutesToTime,
+    recommendedDayIds,
     sanitizeFavourites,
     sanitizeSchedule,
+    scheduleForDays,
     sortSchedule,
     timeToMinutes,
 } from './schedule';
@@ -79,6 +82,19 @@ describe('sorting & conflicts', () => {
         ).toEqual([]);
     });
 
+    it('skips unknown places and invalid entry times but handles midnight windows', () => {
+        const entries: ScheduleEntry[] = [
+            { id: 'late', placeId: 'neon-museum', day: 1, time: '23:30' }, // 23:30–00:15
+            { id: 'bad-time', placeId: 'royal-castle', day: 1, time: '25:00' },
+            { id: 'bad-place', placeId: 'missing', day: 1, time: '23:40' },
+        ];
+        expect(
+            findConflicts(entries, { placeId: 'barbican', day: 1, time: '23:45' }, PLACES_BY_ID).map(e => e.id)
+        ).toEqual(['late']);
+        // An early-morning candidate on the same day does not overlap the late-night stop.
+        expect(findConflicts(entries, { placeId: 'barbican', day: 1, time: '00:15' }, PLACES_BY_ID)).toEqual([]);
+    });
+
     it('finds every entry that overlaps another stop on the same day', () => {
         const entries: ScheduleEntry[] = [
             { id: 'lunch', placeId: 'wegetarianski-bar-mleczny', day: 1, time: '12:00' }, // 12:00–12:45
@@ -92,6 +108,18 @@ describe('sorting & conflicts', () => {
         expect(findOverlappingEntryIds(DEFAULT_SCHEDULE, 2, PLACES_BY_ID).size).toBe(0);
     });
 
+    it('handles unsorted entries and windows crossing midnight', () => {
+        const entries: ScheduleEntry[] = [
+            { id: 'late', placeId: 'neon-museum', day: 1, time: '23:40' }, // 23:40–00:25
+            { id: 'museum', placeId: 'museum-of-warsaw', day: 1, time: '14:00' }, // 14:00–15:15
+            { id: 'touching', placeId: 'barbican', day: 1, time: '15:15' }, // touches museum
+            { id: 'castle', placeId: 'royal-castle', day: 1, time: '13:30' }, // 13:30–15:00
+            { id: 'late-2', placeId: 'walks', day: 1, time: '23:50' },
+        ];
+        const overlapping = findOverlappingEntryIds(entries, 1, PLACES_BY_ID);
+        expect([...overlapping].sort()).toEqual(['castle', 'late', 'late-2', 'museum']);
+    });
+
     it('suggests the next slot after the last stop, or 09:00 for an empty day', () => {
         expect(getSuggestedTime([], 1, PLACES_BY_ID)).toBe('09:00');
         // Day 1 starter plan ends with the Vistula walk at 19:15 → 19:30.
@@ -100,6 +128,13 @@ describe('sorting & conflicts', () => {
         expect(getSuggestedTime(DEFAULT_SCHEDULE, 2, PLACES_BY_ID)).toBe('18:00');
         // Editing the last Day 1 stop ignores its own duration: POLIN ends 17:30 → 17:45.
         expect(getSuggestedTime(DEFAULT_SCHEDULE, 1, PLACES_BY_ID, 'seed-d1-vistula')).toBe('17:45');
+        // Suggestions are capped at 21:00 and unknown places fall back to the entry start time.
+        expect(getSuggestedTime([{ id: 'late', placeId: 'neon-museum', day: 1, time: '23:30' }], 1, PLACES_BY_ID)).toBe(
+            '21:00'
+        );
+        expect(getSuggestedTime([{ id: 'unknown', placeId: 'missing', day: 1, time: '20:00' }], 1, PLACES_BY_ID)).toBe(
+            '20:15'
+        );
     });
 });
 
@@ -215,6 +250,40 @@ describe('sanitising stored data', () => {
             'blikle',
         ]);
         expect(sanitizeFavourites('walks', PLACES_BY_ID)).toBeNull();
+    });
+});
+
+describe('recommended plan helpers', () => {
+    it('lists recommended days and slices the first day or both', () => {
+        expect(recommendedDayIds(DEFAULT_SCHEDULE)).toEqual([1, 2]);
+        const day1 = scheduleForDays(DEFAULT_SCHEDULE, 1);
+        expect(day1).toHaveLength(5);
+        expect(day1.every(entry => entry.day === 1)).toBe(true);
+        expect(scheduleForDays(DEFAULT_SCHEDULE, 2)).toHaveLength(12);
+        // Returned entries are copies, not the pack's objects.
+        expect(day1[0]).not.toBe(DEFAULT_SCHEDULE[0]);
+    });
+
+    it('detects whether the plan matches Day 1, both days or was modified', () => {
+        expect(matchedRecommendedDays([], DEFAULT_SCHEDULE)).toBe(0);
+        expect(matchedRecommendedDays(scheduleForDays(DEFAULT_SCHEDULE, 1), DEFAULT_SCHEDULE)).toBe(1);
+        expect(matchedRecommendedDays(scheduleForDays(DEFAULT_SCHEDULE, 2), DEFAULT_SCHEDULE)).toBe(2);
+        // Ignore ids and order.
+        const reordered = scheduleForDays(DEFAULT_SCHEDULE, 2)
+            .reverse()
+            .map((entry, index) => ({ ...entry, id: `copy-${index}` }));
+        expect(matchedRecommendedDays(reordered, DEFAULT_SCHEDULE)).toBe(2);
+        // Any edit to the first day breaks the match.
+        const modified = scheduleForDays(DEFAULT_SCHEDULE, 1).map((entry, index) =>
+            index === 0 ? { ...entry, time: '10:00' } : entry
+        );
+        expect(matchedRecommendedDays(modified, DEFAULT_SCHEDULE)).toBe(0);
+        // Extra stops beyond the recommendation also count as modified.
+        const extra = [
+            ...scheduleForDays(DEFAULT_SCHEDULE, 2),
+            { id: 'extra', placeId: 'barbican', day: 2, time: '20:00' },
+        ];
+        expect(matchedRecommendedDays(extra, DEFAULT_SCHEDULE)).toBe(0);
     });
 });
 

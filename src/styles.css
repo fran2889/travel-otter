@@ -845,6 +845,12 @@ ol {
   color: #fffaf0;
 }
 
+.chip--planned.is-active {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #fffaf0;
+}
+
 .chip__count {
   display: inline-grid;
   place-items: center;
@@ -905,6 +911,12 @@ ol {
 .badge--category {
   background: var(--cat-soft, var(--paper-deep));
   color: var(--cat-ink, var(--ink));
+}
+
+.badge--planned {
+  background: var(--sage-soft);
+  color: var(--sage-ink);
+  border: 1px solid rgba(83, 114, 79, 0.25);
 }
 
 .cost-badge {
@@ -1316,6 +1328,17 @@ ol {
   margin-left: auto;
 }
 
+.setup-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.setup-item__actions .btn {
+  margin-left: 0;
+}
+
 /* ==========================================================================
    Explore: day cards, base banner, filters, place cards
    ========================================================================== */
@@ -1466,12 +1489,6 @@ ol {
   border-color: var(--line-strong);
 }
 
-.hotel-card--compact {
-  gap: 0.8rem;
-  padding: 1rem;
-  border-radius: 18px;
-}
-
 .hotel-card__icon {
   width: 48px;
   height: 48px;
@@ -1488,12 +1505,6 @@ ol {
   color: var(--amber-ink);
 }
 
-.hotel-card--compact .hotel-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-
 .hotel-card__body {
   flex: 1;
   min-width: 0;
@@ -1506,10 +1517,6 @@ ol {
   font-weight: 650;
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-
-.hotel-card--compact .hotel-card__name {
-  font-size: 1.15rem;
 }
 
 .hotel-card__address,
@@ -1708,6 +1715,11 @@ ol {
 
 .place-card.is-favourite {
   box-shadow: inset 0 0 0 1px rgba(163, 63, 40, 0.18);
+}
+
+.place-card.is-planned {
+  border-color: rgba(83, 114, 79, 0.32);
+  background: linear-gradient(180deg, rgba(224, 236, 219, 0.55), var(--surface) 58%);
 }
 
 .place-card .heart-btn {
@@ -2658,6 +2670,77 @@ ol {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 0.75rem;
   margin-top: 1rem;
+}
+
+.starter-plan {
+  margin-top: 1.1rem;
+  padding: 1.05rem 1.15rem 1.15rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--amber);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+.starter-plan__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.starter-day {
+  min-width: 0;
+  padding: 0.85rem 0.95rem;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--day-accent, var(--terracotta));
+  border-radius: 14px;
+}
+
+.starter-day--1 {
+  --day-accent: var(--terracotta);
+}
+
+.starter-day--2 {
+  --day-accent: var(--teal);
+}
+
+.starter-day .eyebrow {
+  color: var(--day-accent);
+}
+
+.starter-day h3 {
+  margin-top: 0.2rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 650;
+  line-height: 1.12;
+}
+
+.starter-day__kicker {
+  margin-top: 0.25rem;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.starter-day__summary {
+  margin-top: 0.35rem;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.starter-day .day-card__stats {
+  margin-top: 0.55rem;
+}
+
+.starter-plan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
 }
 
 .plan-days {
@@ -5435,6 +5518,10 @@ ol {
   }
 
   .plan-days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .starter-plan__grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

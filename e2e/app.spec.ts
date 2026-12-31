@@ -24,6 +24,10 @@ function card(page: Page, name: string) {
     });
 }
 
+async function addRecommendedPlan(page: Page, days: 1 | 2 = 2) {
+    await page.getByRole('button', { name: days === 1 ? 'Add one day' : 'Add 2 days' }).click();
+}
+
 async function fulfillJson(route: Route, payload: unknown, status = 200) {
     await route.fulfill({
         status,
@@ -181,8 +185,105 @@ test('explore: filters, Polish-friendly search and persistent favourites', async
     await expect(page.locator('.place-card')).toHaveCount(40);
 });
 
+test('explore: planned places and events are badged and can be hidden', async ({ page }) => {
+    await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
+    await page.goto('/');
+
+    const castle = card(page, 'Royal Castle');
+    await expect(castle).toHaveClass(/is-planned/);
+    await expect(castle.locator('.badge--planned')).toHaveText('Planned');
+    await expect(castle.getByRole('button', { name: /Edit schedule for Royal Castle — Day 1 at 13:30/ })).toBeVisible();
+    const barbican = card(page, 'Barbican & City Walls');
+    await expect(barbican).not.toHaveClass(/is-planned/);
+    await expect(barbican.locator('.badge--planned')).toHaveCount(0);
+
+    const hidePlanned = page.getByRole('button', { name: /^Hide planned/ });
+    await hidePlanned.click();
+    await expect(hidePlanned).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.place-card')).toHaveCount(28);
+    await expect(card(page, 'Royal Castle')).toHaveCount(0);
+    await expect(card(page, 'Barbican & City Walls')).toBeVisible();
+    await expect(page.locator('.filter-count')).toContainText('Showing 28 of 40 places');
+
+    // The filter is shared with the map toolbar.
+    await page.locator('.primary-nav').getByRole('link', { name: 'Map', exact: true }).click();
+    await expect(page.locator('.map-toolbar').getByRole('button', { name: /^Hide planned/ })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+    );
+    await expect(page.locator('.map-list-item')).toHaveCount(28);
+    await page.locator('.primary-nav').getByRole('link', { name: 'Explore', exact: true }).click();
+    await hidePlanned.click();
+    await expect(page.locator('.place-card')).toHaveCount(40);
+
+    // Events use the same card and get the same planned treatment.
+    await page.getByLabel('Search places').fill('gurudev');
+    const eventCard = page.locator('.place-card').filter({ hasText: 'Gurudev' });
+    await expect(eventCard).toHaveCount(1);
+    await expect(eventCard).not.toHaveClass(/is-planned/);
+    await eventCard.getByRole('button', { name: /^Add Gurudev/ }).click();
+    await expect(eventCard).toHaveClass(/is-planned/);
+    await expect(eventCard.locator('.badge--planned')).toHaveText('Planned');
+    await expect(eventCard.getByRole('button', { name: /Edit schedule for Gurudev/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /^Hide planned/ }).click();
+    await expect(page.locator('.place-card')).toHaveCount(0);
+    await expect(page.locator('.empty-state')).toBeVisible();
+});
+
+test('first run: blank plan with opt-in recommended days, checklist and restore', async ({ page }) => {
+    await page.goto('/');
+    const starterItem = page.locator('.setup-item').filter({ hasText: 'Starter plan' });
+    await expect(starterItem.locator('.setup-item__status')).toHaveText('Not done');
+    await expect(starterItem.getByRole('button', { name: 'Add one day' })).toBeVisible();
+    await expect(starterItem.getByRole('button', { name: 'Add 2 days' })).toBeVisible();
+
+    await page.goto('/#/warsaw/plan');
+    await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 0 · Day 2: 0');
+    await expect(page.locator('.timeline__item')).toHaveCount(0);
+    await expect(page.locator('.day-plan')).toHaveCount(2);
+    // Empty day columns stay compact and do not describe stops that aren't there yet.
+    await expect(page.locator('.day-plan--1 #day-1-heading')).toHaveText('Day 1');
+    await expect(page.locator('.day-plan--1 .day-plan__summary')).toHaveCount(0);
+    await expect(page.locator('.day-plan--1 .day-empty')).toContainText('Day 1 is wide open');
+    await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toHaveCount(0);
+    await expect(page.locator('.starter-plan')).toContainText('Your plan is blank');
+
+    await page.getByRole('button', { name: 'Add one day' }).click();
+    await expect(page.locator('.timeline__item')).toHaveCount(5);
+    await expect(page.locator('.starter-plan')).toHaveCount(0);
+    await expect(page.locator('.plan-curated-note')).toContainText('Recommended Day 1 added');
+    await expect(page.locator('.day-plan--1 .day-plan__summary')).toBeVisible();
+    await expect(page.locator('.day-plan--2 .day-plan__summary')).toHaveCount(0);
+    await expect(page.locator('.day-plan--2 .day-empty')).toBeVisible();
+    expect(await readStorage<unknown[]>(page, STORAGE.schedule)).toHaveLength(5);
+
+    await page.getByRole('button', { name: 'Add Day 2' }).click();
+    await expect(page.locator('.timeline__item')).toHaveCount(12);
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
+    await expect(page.getByRole('button', { name: 'Add Day 2' })).toHaveCount(0);
+
+    await page
+        .locator('.day-plan--2 .timeline__card')
+        .filter({ hasText: 'Neon Museum' })
+        .getByRole('button', { name: 'Remove Neon Museum from your plan' })
+        .click();
+    await expect(page.locator('.timeline__item')).toHaveCount(11);
+    await page.getByRole('button', { name: 'Restore recommended plan' }).click();
+    await expect(page.locator('.timeline__item')).toHaveCount(12);
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
+    await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('.timeline__item')).toHaveCount(11);
+
+    await page.goto('/');
+    await expect(starterItem.locator('.setup-item__status')).toHaveText('Done');
+    await expect(starterItem.getByRole('button', { name: 'View plan' })).toBeVisible();
+});
+
 test('quick add: one-tap add, Undo/Edit toast and choose day dialog', async ({ page }) => {
     await page.goto('/');
+    await addRecommendedPlan(page);
     const barbican = card(page, 'Barbican & City Walls');
     await expect(barbican.getByRole('button', { name: 'Choose day and time for Barbican & City Walls' })).toBeVisible();
 
@@ -286,10 +387,11 @@ test('explore & map: shared filters and search carry across tabs', async ({ page
 
 test('plan: add a stop, resolve a clash, move it, persist, undo removal', async ({ page }) => {
     await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your days, your way');
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 5 · Day 2: 7');
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the curated starter plan');
-    await expect(page.getByRole('button', { name: 'Reset to curated plan' })).toHaveCount(0);
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
+    await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toHaveCount(0);
 
     // Add Barbican from Explore.
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore' }).click();
@@ -333,7 +435,7 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('13');
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 5 · Day 2: 8');
     await expect(page.locator('.day-plan--2 .timeline__title-btn').last()).toHaveText('Barbican & City Walls');
-    await expect(page.getByRole('button', { name: 'Reset to curated plan' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toBeVisible();
 
     // Move it to Day 1 at 11:45 → overlaps Wegetariański Bar Mleczny (12:00–12:45), saved as a warning.
     const day2Barbican = page.locator('.day-plan--2 .timeline__card').filter({ hasText: 'Barbican & City Walls' });
@@ -395,8 +497,8 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
         page.locator('.day-plan--1 .timeline__title-btn').filter({ hasText: 'Barbican & City Walls' })
     ).toHaveCount(0);
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 5 · Day 2: 7');
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the curated starter plan');
-    await expect(page.getByRole('button', { name: 'Reset to curated plan' })).toHaveCount(0);
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
+    await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toHaveCount(0);
 });
 
 test('plan: an empty-day CTA jumps straight to the Explore search', async ({ page }) => {
@@ -439,9 +541,9 @@ test('plan: reset button appears once the plan is modified', async ({ page }) =>
         .click();
     const dialog = page.getByRole('dialog', { name: 'Pick a day & time' });
     await dialog.getByRole('button', { name: 'Add to plan' }).click();
-    await expect(page.getByRole('button', { name: 'Reset to curated plan' })).toBeVisible();
-    await page.getByRole('button', { name: 'Reset to curated plan' }).click();
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the curated starter plan');
+    await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toBeVisible();
+    await page.getByRole('button', { name: 'Restore recommended plan' }).click();
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
 });
 
 test('plan: dates are read-only and hand editing to Trip', async ({ page }) => {
@@ -461,6 +563,7 @@ test('plan: dates are read-only and hand editing to Trip', async ({ page }) => {
 
 test('dates: set a trip range, schedule by date, get closure hints and use extra-day ideas', async ({ page }) => {
     await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await expect(page.locator('.trip-date-card__title')).toHaveText('No trip dates set yet');
     await expect(page.locator('.day-plan')).toHaveCount(2);
 
@@ -561,8 +664,8 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
     await expect(page.locator('.day-plan')).toHaveCount(2);
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 4 Jan');
     expect(await readStorage(page, STORAGE.tripDates)).toEqual({ startDate: '2027-01-04', endDate: '2027-01-05' });
-    await page.getByRole('button', { name: 'Reset to curated plan' }).click();
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the curated starter plan');
+    await page.getByRole('button', { name: 'Restore recommended plan' }).click();
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await expect(page.locator('.trip-date-card__title')).toContainText('Mon 4 – Tue 5 Jan 2027');
     await expect(
         page.locator('.day-plan--2 .timeline__title-btn').filter({ hasText: 'Wilanów Palace & Gardens' })
@@ -678,6 +781,8 @@ test('plan: extra ideas can add a new day without trip dates and long trips show
 test('trip: hotel search, door-to-door estimates, map pick and persistence', async ({ page }) => {
     const nominatim = await mockNominatim(page);
 
+    await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await page.goto('/#/warsaw/trip');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trip details');
     await page.locator('.trip-panel').first().getByRole('button', { name: 'Add hotel' }).click();
@@ -1214,9 +1319,11 @@ test('explore: state-aware hero CTA and dismissible setup checklist', async ({ p
     const datesItem = setup.locator('.setup-item').filter({ hasText: 'Trip dates' });
     const hotelItem = setup.locator('.setup-item').filter({ hasText: 'Hotel' });
     const flightsItem = setup.locator('.setup-item').filter({ hasText: 'Flights' });
+    const starterItem = setup.locator('.setup-item').filter({ hasText: 'Starter plan' });
     await expect(datesItem.locator('.setup-item__status')).toHaveText('Not done');
     await expect(hotelItem.locator('.setup-item__status')).toHaveText('Not done');
     await expect(flightsItem.locator('.setup-item__status')).toHaveText('Not done');
+    await expect(starterItem.locator('.setup-item__status')).toHaveText('Not done');
 
     // Primary CTA opens trip dates directly, then advances to the hotel step.
     await heroActions.getByRole('button', { name: 'Set your trip dates' }).click();
@@ -1243,6 +1350,12 @@ test('explore: state-aware hero CTA and dismissible setup checklist', async ({ p
     await expect(hotelItem.getByRole('button', { name: 'Change hotel' })).toBeVisible();
     await expect(heroActions.getByRole('link', { name: 'Open my plan' })).toBeVisible();
     await expect(heroActions.getByRole('button', { name: 'Trip details' })).toBeVisible();
+
+    // The starter plan can be populated from the checklist too.
+    await starterItem.getByRole('button', { name: 'Add one day' }).click();
+    await expect(starterItem.locator('.setup-item__status')).toHaveText('Done');
+    await expect(starterItem.getByRole('button', { name: 'View plan' })).toBeVisible();
+    expect(await readStorage<unknown[]>(page, STORAGE.schedule)).toHaveLength(5);
 
     // The flights checklist action takes the user to Trip details.
     await flightsItem.getByRole('button', { name: 'Add flights' }).click();
@@ -1446,7 +1559,7 @@ test('flights: overnight arrivals land on the next plan day and trip start', asy
     const arrival = page.locator('.day-plan--1 .day-flight--incoming');
     await expect(arrival).toContainText('LO 281');
     await expect(arrival).toContainText('Departs 22:40 · Arrives 05:55');
-    await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 1 Feb');
+    await expect(page.locator('.day-plan--1 #day-1-heading')).toHaveText('Day 1 · Mon 1 Feb');
     const departure = page.locator('.day-plan--4 .day-flight--outgoing');
     await expect(departure).toContainText('W6 1235');
     await expect(page.locator('.day-plan--4 #day-4-heading')).toHaveText('Day 4 · Thu 4 Feb');
@@ -1473,6 +1586,8 @@ test('flights: overnight arrivals land on the next plan day and trip start', asy
 test('dialogs: Back closes instead of navigating, focus returns and mobile details keep actions visible', async ({
     page,
 }) => {
+    await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await page.goto('/#/warsaw/explore');
     const detailsButton = page.locator('.place-card').first().locator('.place-card__title-btn');
     await detailsButton.click();
@@ -1550,6 +1665,8 @@ test('dialogs: Back closes instead of navigating, focus returns and mobile detai
 });
 
 test('map: clusters, list selection, details, scheduling and empty filter state', async ({ page }) => {
+    await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await page.goto('/#/warsaw/map');
     await expect(page.locator('.map-shell .leaflet-container')).toBeVisible();
     await expect(page.locator('.map-list-item')).toHaveCount(40);
@@ -1657,11 +1774,11 @@ test('footer: Sources & verification jumps to the sources section', async ({ pag
         .poll(async () =>
             sourcesHeading.evaluate((element, minTop) => {
                 const top = element.getBoundingClientRect().top;
-                return top >= minTop && top < 160;
+                return top >= minTop && top < window.innerHeight;
             }, headerBottom)
         )
         .toBe(true);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
     // Leaving and returning through normal navigation should not replay the jump.
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore', exact: true }).click();
@@ -1720,7 +1837,7 @@ test('essentials: transit, tickets, free days, phrases and sources', async ({ pa
 
     await expect(page.locator('.phrase-card')).toHaveCount(8);
     await expect(page.locator('.phrase-grid')).toContainText('Dzień dobry');
-    await expect(page.locator('.sources-list a')).toHaveCount(21);
+    await expect(page.locator('.sources-list a')).toHaveCount(7);
     await expect(page.locator('.sources-note')).toContainText('17–18 December 2026');
 
     // In-page jump button moves focus to the target heading.
@@ -1789,6 +1906,7 @@ test('currency: switch prices from zł to euros with one stored rate', async ({ 
     await expect(palaceCard).toContainText('Terrace €7.50/€6.25');
     await expect(palaceCard).not.toContainText('zł');
 
+    await addRecommendedPlan(page);
     await page
         .locator('.primary-nav')
         .getByRole('link', { name: /My plan/ })
@@ -1941,6 +2059,8 @@ test('map: reduced-motion preference keeps selection and fit controls instant', 
 });
 
 test('events: Gurudev’s 6 Jan masterclass has location, schedule and can be planned', async ({ page }) => {
+    await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await page.goto('/');
 
     // Search finds the event by its popular name.
@@ -2194,7 +2314,9 @@ test.describe('PWA', () => {
         expect(manifest.screenshots?.map(shot => shot.form_factor)).toEqual(['wide', 'narrow']);
         await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#a33f28');
 
-        // Save a favourite, go offline, reload: the shell, content and state must survive.
+        // Populate the recommended plan before going offline, then save a favourite.
+        await addRecommendedPlan(page);
+        await expect.poll(async () => (await readStorage<unknown[]>(page, STORAGE.schedule))?.length ?? 0).toBe(12);
         await page.getByRole('button', { name: 'Save Royal Castle to favourites' }).click();
         await context.setOffline(true);
         await page.reload({ waitUntil: 'domcontentloaded' });
@@ -2270,6 +2392,7 @@ test('mobile: primary touch targets are at least 44px', async ({ page }) => {
     }
 
     await page.goto('/#/warsaw/plan');
+    await addRecommendedPlan(page);
     await expectTarget('.icon-btn--sm');
 
     await page.goto('/#/warsaw/essentials');

@@ -65,72 +65,77 @@ export function FlightGroup({ direction, flights, onAdd, onEdit, onRemove }: Fli
                 </div>
             ) : (
                 <ul className="flight-list">
-                    {sorted.map(flight => (
-                        <li key={flight.id}>
-                            <article className={`flight-card flight-card--${flight.direction}`}>
-                                <div className="flight-card__top">
-                                    <div className="flight-card__badges">
-                                        <span className="flight-badge">
-                                            <Icon size={13} aria-hidden="true" />
-                                            {label}
-                                        </span>
-                                        <span className="flight-date">
-                                            <CalendarDays size={13} aria-hidden="true" />
-                                            {formatFlightDate(flight.date)}
+                    {sorted.map(flight => {
+                        const airport = getAirport(city.airports, flight.airport);
+                        return (
+                            <li key={flight.id}>
+                                <article className={`flight-card flight-card--${flight.direction}`}>
+                                    <div className="flight-card__top">
+                                        <div className="flight-card__badges">
+                                            <span className="flight-badge">
+                                                <Icon size={13} aria-hidden="true" />
+                                                {label}
+                                            </span>
+                                            <span className="flight-date">
+                                                <CalendarDays size={13} aria-hidden="true" />
+                                                {formatFlightDate(flight.date)}
+                                            </span>
+                                        </div>
+                                        <div className="flight-card__tools">
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm"
+                                                onClick={() => onEdit(flight)}
+                                                aria-label={`Edit ${label.toLowerCase()} flight ${flight.flightNumber}`}
+                                                title="Edit flight"
+                                            >
+                                                <Pencil size={15} aria-hidden="true" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="icon-btn icon-btn--sm"
+                                                onClick={() => onRemove(flight.id)}
+                                                aria-label={`Remove ${label.toLowerCase()} flight ${flight.flightNumber}`}
+                                                title="Remove flight"
+                                            >
+                                                <X size={16} aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="flight-card__main">
+                                        <span className="flight-card__number">{flight.flightNumber}</span>
+                                        <span
+                                            className="flight-card__airport"
+                                            aria-label={airport?.name ?? flight.airport}
+                                        >
+                                            {flight.airport}
                                         </span>
                                     </div>
-                                    <div className="flight-card__tools">
-                                        <button
-                                            type="button"
-                                            className="icon-btn icon-btn--sm"
-                                            onClick={() => onEdit(flight)}
-                                            aria-label={`Edit ${label.toLowerCase()} flight ${flight.flightNumber}`}
-                                            title="Edit flight"
-                                        >
-                                            <Pencil size={15} aria-hidden="true" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="icon-btn icon-btn--sm"
-                                            onClick={() => onRemove(flight.id)}
-                                            aria-label={`Remove ${label.toLowerCase()} flight ${flight.flightNumber}`}
-                                            title="Remove flight"
-                                        >
-                                            <X size={16} aria-hidden="true" />
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="flight-card__main">
-                                    <span className="flight-card__number">{flight.flightNumber}</span>
-                                    <span
-                                        className="flight-card__airport"
-                                        aria-label={getAirport(city.airports, flight.airport)?.name ?? flight.airport}
-                                    >
-                                        {flight.airport}
-                                    </span>
-                                </div>
-                                <p className="flight-card__route">{formatFlightRoute(flight, city.airports)}</p>
-                                <p className="flight-card__times">
-                                    <Clock size={14} aria-hidden="true" />
-                                    <span>{formatFlightTimes(flight)}</span>
-                                    <span className="flight-card__tz">local times</span>
-                                </p>
-
-                                {flight.notes ? (
-                                    <p className="flight-card__notes">
-                                        <StickyNote size={13} aria-hidden="true" />
-                                        <span>{flight.notes}</span>
+                                    <p className="flight-card__route">
+                                        {formatFlightRoute(flight, city.airports, airport)}
                                     </p>
-                                ) : null}
+                                    <p className="flight-card__times">
+                                        <Clock size={14} aria-hidden="true" />
+                                        <span>{formatFlightTimes(flight)}</span>
+                                        <span className="flight-card__tz">local times</span>
+                                    </p>
 
-                                <p className="flight-card__transfer">
-                                    <Info size={13} aria-hidden="true" />
-                                    <span>{getAirport(city.airports, flight.airport)?.transfer ?? ''}</span>
-                                </p>
-                            </article>
-                        </li>
-                    ))}
+                                    {flight.notes ? (
+                                        <p className="flight-card__notes">
+                                            <StickyNote size={13} aria-hidden="true" />
+                                            <span>{flight.notes}</span>
+                                        </p>
+                                    ) : null}
+
+                                    <p className="flight-card__transfer">
+                                        <Info size={13} aria-hidden="true" />
+                                        <span>{airport?.transfer ?? ''}</span>
+                                    </p>
+                                </article>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </section>

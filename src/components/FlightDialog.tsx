@@ -4,13 +4,13 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { useCity } from '../cities/CityContext';
 import { useListboxNavigation } from '../hooks/useListboxNavigation';
 import type { AirportOption } from '../lib/airportSearch';
+import { isValidIsoDate } from '../lib/dates';
 import {
     defaultFlightDate,
     DIRECTION_LABELS,
     FLIGHT_DIRECTIONS,
     flightDateTripNote,
     type FlightDraft,
-    isValidFlightDate,
 } from '../lib/flights';
 import { isValidTime } from '../lib/schedule';
 import type { Flight, FlightDirection, TripDates } from '../types';
@@ -157,7 +157,7 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
         }
         if (date.trim() === '') {
             nextErrors.date = 'Choose the flight date.';
-        } else if (!isValidFlightDate(date)) {
+        } else if (!isValidIsoDate(date)) {
             nextErrors.date = 'Enter a valid date.';
         }
         if (departureTime.trim() === '' || !isValidTime(departureTime)) {

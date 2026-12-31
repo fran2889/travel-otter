@@ -36,10 +36,12 @@ import { DEFAULT_EXPLORE_FILTERS } from './lib/placeFilters';
 import { registerServiceWorker } from './lib/pwa';
 import {
     getSuggestedSlot,
-    isCuratedPlan,
+    matchedRecommendedDays,
     nextEntryId,
+    recommendedDayIds,
     sanitizeFavourites,
     sanitizeSchedule,
+    scheduleForDays,
     sortSchedule,
 } from './lib/schedule';
 import { cityStorageKeys, GLOBAL_STORAGE_KEYS, sanitizeHotel } from './lib/storage';
@@ -85,7 +87,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const [favourites, setFavourites] = usePersistentState<string[]>(keys.favourites, [], value =>
         sanitizeFavourites(value, city.placesById)
     );
-    const [schedule, setSchedule] = usePersistentState<ScheduleEntry[]>(keys.schedule, city.defaultSchedule, value =>
+    const [schedule, setSchedule] = usePersistentState<ScheduleEntry[]>(keys.schedule, [], value =>
         sanitizeSchedule(value, city.placesById)
     );
     const [hotel, setHotel] = usePersistentState<Hotel | null>(keys.hotel, null, sanitizeHotel);
@@ -333,15 +335,35 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         [schedule, setSchedule, showToast]
     );
 
+    const applyRecommendedDays = useCallback(
+        (days: number) => {
+            const previous = schedule;
+            const next = scheduleForDays(city.defaultSchedule, days).map(entry => ({
+                ...entry,
+                id: nextEntryId(),
+            }));
+            if (next.length === 0) return;
+            setSchedule(next);
+            const recommendedDays = recommendedDayIds(city.defaultSchedule).filter(day => day <= days);
+            const label =
+                recommendedDays.length <= 1
+                    ? `Day ${recommendedDays[0] ?? days}`
+                    : `${recommendedDays.length}-day plan`;
+            showToast(`Added the recommended ${label} (${next.length} ${next.length === 1 ? 'stop' : 'stops'})`, {
+                label: 'Undo',
+                onClick: () => setSchedule(previous),
+            });
+        },
+        [city.defaultSchedule, schedule, setSchedule, showToast]
+    );
+
     const resetPlan = useCallback(() => {
-        if (isCuratedPlan(schedule, city.defaultSchedule)) return;
-        const previous = schedule;
-        setSchedule(city.defaultSchedule.map(entry => ({ ...entry })));
-        showToast('Plan reset to the curated starter plan', {
-            label: 'Undo',
-            onClick: () => setSchedule(previous),
-        });
-    }, [city.defaultSchedule, schedule, setSchedule, showToast]);
+        const recommendedDays = recommendedDayIds(city.defaultSchedule);
+        if (matchedRecommendedDays(schedule, city.defaultSchedule) === recommendedDays.length) return;
+        const lastDay = recommendedDays[recommendedDays.length - 1];
+        if (lastDay === undefined) return;
+        applyRecommendedDays(lastDay);
+    }, [applyRecommendedDays, city.defaultSchedule, schedule]);
 
     const saveTripDates = useCallback(
         (dates: TripDates) => {
@@ -585,6 +607,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 exchangeRate={exchangeRate}
                 onOpenSchedule={openSchedule}
                 onRemoveEntry={removeEntry}
+                onApplyRecommendedDays={applyRecommendedDays}
                 onResetPlan={resetPlan}
                 onOpenDetails={openDetails}
                 onExploreSearch={openExploreSearch}
@@ -617,6 +640,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onToggleFavourite={toggleFavourite}
                 onQuickAdd={quickAddPlace}
                 onSchedule={openSchedule}
+                onApplyRecommendedDays={applyRecommendedDays}
                 onOpenDetails={openDetails}
                 onOpenTripDatesDialog={openTripDatesDialog}
                 onOpenHotelDialog={openHotelDialog}
