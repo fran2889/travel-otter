@@ -33,10 +33,6 @@ export function isValidIsoDate(value: string): boolean {
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-export function isValidFlightDate(value: string): boolean {
-    return isValidIsoDate(value);
-}
-
 function dateParts(value: string): { year: number; month: number; day: number } {
     const [year, month, day] = value.split('-').map(Number);
     return { year: year ?? 1970, month: month ?? 1, day: day ?? 1 };
