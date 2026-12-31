@@ -311,7 +311,7 @@ export function ExplorePage({
                                             onClick={() => onApplyRecommendedDays(recommendedDayCount)}
                                         >
                                             <CalendarPlus size={14} aria-hidden="true" />
-                                            Add two days
+                                            Add {pluralize(recommendedDayCount, 'day', 'days')}
                                         </button>
                                     ) : null}
                                 </div>
