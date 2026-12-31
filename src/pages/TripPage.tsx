@@ -8,7 +8,7 @@ import { CATEGORY_META } from '../lib/categories';
 import { formatTripDateRange, formatTripLength } from '../lib/dates';
 import { suggestTripDatesFromFlights } from '../lib/flights';
 import { pluralize } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import type { Flight, FlightDirection, Hotel, TabId, TripDates } from '../types';
 
 interface TripPageProps {
@@ -50,7 +50,7 @@ export function TripPage({
                 const distance = distanceFromHotel(hotel, place);
                 return distance ? [{ place, distance }] : [];
             })
-            .sort((a, b) => a.distance.km - b.distance.km)
+            .sort((a, b) => a.distance.straightKm - b.distance.straightKm)
             .slice(0, 3);
     }, [hotel, city.places]);
 
@@ -199,9 +199,7 @@ export function TripPage({
                                                     </small>
                                                 </span>
                                                 <span className="nearby-item__distance">
-                                                    {distance.walkable
-                                                        ? `${distance.minutes} min walk`
-                                                        : `${distance.km.toFixed(1)} km`}
+                                                    {formatHotelDistance(distance)}
                                                 </span>
                                             </button>
                                         </li>

@@ -1,27 +1,12 @@
-import {
-    ArrowUpRight,
-    CalendarCheck,
-    CalendarDays,
-    CalendarPlus,
-    Clock,
-    ExternalLink,
-    Heart,
-    Lightbulb,
-    MapPin,
-    Navigation,
-    Ticket,
-    X,
-} from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { ArrowUpRight, Clock, ExternalLink, Lightbulb, MapPin, Navigation, Ticket, X } from 'lucide-react';
 
-import { CATEGORY_META } from '../lib/categories';
+import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
-import { formatDayReference } from '../lib/dates';
-import { formatDuration } from '../lib/format';
-import { distanceFromHotel } from '../lib/itinerary';
+import { distanceFromHotel, formatHotelDistance } from '../lib/itinerary';
 import { detectMapPlatform, getPlaceMapLink } from '../lib/maps';
 import type { Currency, ExchangeRate, Hotel, Place, ScheduleEntry, TripDates } from '../types';
 import { Modal } from './Modal';
+import { CategoryBadge, CostBadge, FavouriteButton, PlaceTimingMeta, PlanActions } from './PlacePrimitives';
 
 interface PlaceDetailDialogProps {
     place: Place;
@@ -53,39 +38,18 @@ export function PlaceDetailDialog({
     onShowOnMap,
 }: PlaceDetailDialogProps) {
     const meta = CATEGORY_META[place.category];
-    const Icon = meta.icon;
     const fromHotel = distanceFromHotel(hotel, place);
-    const style = {
-        '--cat-color': meta.color,
-        '--cat-soft': meta.soft,
-        '--cat-ink': meta.ink,
-    } as CSSProperties;
     const mapLink = getPlaceMapLink(place, detectMapPlatform());
 
     return (
         <Modal open onClose={onClose} labelledBy="place-detail-title" size="wide">
-            <div className="detail-topbar" style={style}>
+            <div className="detail-topbar" style={categoryStyle(meta)}>
                 <div className="detail-topbar__badges">
-                    <span className="badge badge--category">
-                        <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
-                        {meta.label}
-                    </span>
-                    <span className={`cost-badge cost-badge--${place.costKind}`}>
-                        {convertMoneyText(place.costLabel, currency, exchangeRate)}
-                    </span>
+                    <CategoryBadge meta={meta} />
+                    <CostBadge place={place} currency={currency} exchangeRate={exchangeRate} />
                 </div>
                 <div className="detail-topbar__actions">
-                    <button
-                        type="button"
-                        className={`icon-btn heart-btn${isFavourite ? ' is-active' : ''}`}
-                        aria-pressed={isFavourite}
-                        aria-label={
-                            isFavourite ? `Remove ${place.name} from favourites` : `Save ${place.name} to favourites`
-                        }
-                        onClick={() => onToggleFavourite(place.id)}
-                    >
-                        <Heart size={19} fill={isFavourite ? 'currentColor' : 'none'} aria-hidden="true" />
-                    </button>
+                    <FavouriteButton place={place} isFavourite={isFavourite} onToggle={onToggleFavourite} />
                     <button type="button" className="icon-btn" onClick={onClose} aria-label="Close place details">
                         <X size={19} aria-hidden="true" />
                     </button>
@@ -102,23 +66,11 @@ export function PlaceDetailDialog({
                     <MapPin size={14} aria-hidden="true" />
                     {place.area}
                 </span>
-                {place.eventDate ? (
-                    <span className="meta-item meta-item--event">
-                        <CalendarDays size={14} aria-hidden="true" />
-                        {place.eventDate}
-                    </span>
-                ) : (
-                    <span className="meta-item">
-                        <Clock size={14} aria-hidden="true" />
-                        {formatDuration(place.durationMin)}
-                    </span>
-                )}
+                <PlaceTimingMeta place={place} className="meta-item" eventClassName="meta-item--event" />
                 {fromHotel ? (
                     <span className="meta-item meta-item--hotel">
                         <Navigation size={13} aria-hidden="true" />
-                        {fromHotel.walkable
-                            ? `${fromHotel.minutes} min walk from your hotel (${fromHotel.km.toFixed(1)} km)`
-                            : `${fromHotel.km.toFixed(1)} km from your hotel`}
+                        {formatHotelDistance(fromHotel, { fromLabel: 'your hotel', includeWalkDistance: true })}
                     </span>
                 ) : null}
             </div>
@@ -214,32 +166,14 @@ export function PlaceDetailDialog({
             </section>
 
             <div className="detail-actions">
-                <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={() => (scheduleEntry ? onSchedule(place.id) : onQuickAdd(place.id))}
-                    aria-label={scheduleEntry ? undefined : `Add ${place.name} to your plan`}
-                >
-                    {scheduleEntry ? (
-                        <CalendarCheck size={17} aria-hidden="true" />
-                    ) : (
-                        <CalendarPlus size={17} aria-hidden="true" />
-                    )}
-                    {scheduleEntry
-                        ? `Edit schedule · ${formatDayReference(scheduleEntry.day, tripDates)}, ${scheduleEntry.time}`
-                        : 'Add to plan'}
-                </button>
-                {scheduleEntry ? null : (
-                    <button
-                        type="button"
-                        className="btn btn--secondary"
-                        onClick={() => onSchedule(place.id)}
-                        aria-label={`Choose day and time for ${place.name}`}
-                    >
-                        <CalendarDays size={16} aria-hidden="true" />
-                        Choose day &amp; time
-                    </button>
-                )}
+                <PlanActions
+                    variant="detail"
+                    place={place}
+                    scheduleEntry={scheduleEntry}
+                    tripDates={tripDates}
+                    onQuickAdd={onQuickAdd}
+                    onSchedule={onSchedule}
+                />
                 <button type="button" className="btn btn--ghost" onClick={() => onShowOnMap(place.id)}>
                     <MapPin size={16} aria-hidden="true" />
                     Show on map

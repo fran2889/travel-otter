@@ -16,9 +16,12 @@ import {
     getSuggestedSlot,
     getSuggestedTime,
     isValidTime,
+    matchedRecommendedDays,
     minutesToTime,
+    recommendedDayIds,
     sanitizeFavourites,
     sanitizeSchedule,
+    scheduleForDays,
     sortSchedule,
     timeToMinutes,
 } from './schedule';
@@ -247,6 +250,40 @@ describe('sanitising stored data', () => {
             'blikle',
         ]);
         expect(sanitizeFavourites('walks', PLACES_BY_ID)).toBeNull();
+    });
+});
+
+describe('recommended plan helpers', () => {
+    it('lists recommended days and slices the first day or both', () => {
+        expect(recommendedDayIds(DEFAULT_SCHEDULE)).toEqual([1, 2]);
+        const day1 = scheduleForDays(DEFAULT_SCHEDULE, 1);
+        expect(day1).toHaveLength(5);
+        expect(day1.every(entry => entry.day === 1)).toBe(true);
+        expect(scheduleForDays(DEFAULT_SCHEDULE, 2)).toHaveLength(12);
+        // Returned entries are copies, not the pack's objects.
+        expect(day1[0]).not.toBe(DEFAULT_SCHEDULE[0]);
+    });
+
+    it('detects whether the plan matches Day 1, both days or was modified', () => {
+        expect(matchedRecommendedDays([], DEFAULT_SCHEDULE)).toBe(0);
+        expect(matchedRecommendedDays(scheduleForDays(DEFAULT_SCHEDULE, 1), DEFAULT_SCHEDULE)).toBe(1);
+        expect(matchedRecommendedDays(scheduleForDays(DEFAULT_SCHEDULE, 2), DEFAULT_SCHEDULE)).toBe(2);
+        // Ignore ids and order.
+        const reordered = scheduleForDays(DEFAULT_SCHEDULE, 2)
+            .reverse()
+            .map((entry, index) => ({ ...entry, id: `copy-${index}` }));
+        expect(matchedRecommendedDays(reordered, DEFAULT_SCHEDULE)).toBe(2);
+        // Any edit to the first day breaks the match.
+        const modified = scheduleForDays(DEFAULT_SCHEDULE, 1).map((entry, index) =>
+            index === 0 ? { ...entry, time: '10:00' } : entry
+        );
+        expect(matchedRecommendedDays(modified, DEFAULT_SCHEDULE)).toBe(0);
+        // Extra stops beyond the recommendation also count as modified.
+        const extra = [
+            ...scheduleForDays(DEFAULT_SCHEDULE, 2),
+            { id: 'extra', placeId: 'barbican', day: 2, time: '20:00' },
+        ];
+        expect(matchedRecommendedDays(extra, DEFAULT_SCHEDULE)).toBe(0);
     });
 });
 

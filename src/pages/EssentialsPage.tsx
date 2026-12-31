@@ -62,6 +62,36 @@ function jumpTo(headingId: string) {
     target.focus({ preventScroll: true });
 }
 
+interface InfoCardsProps {
+    cards: InfoCard[];
+    money: (text: string) => string;
+}
+
+function InfoCards({ cards, money }: InfoCardsProps) {
+    return (
+        <div className="info-grid">
+            {cards.map(card => {
+                const Icon = INFO_ICONS[card.icon];
+                return (
+                    <article key={card.id} className="info-card">
+                        <div className="info-card__head">
+                            <span className="info-card__icon" aria-hidden="true">
+                                <Icon size={20} />
+                            </span>
+                            <h3>{card.title}</h3>
+                        </div>
+                        <ul>
+                            {card.points.map(point => (
+                                <li key={point}>{money(point)}</li>
+                            ))}
+                        </ul>
+                    </article>
+                );
+            })}
+        </div>
+    );
+}
+
 export function EssentialsPage({
     currency,
     exchangeRate,
@@ -114,26 +144,7 @@ export function EssentialsPage({
                     </h2>
                     <p className="section-head__lede">{copy.gettingAroundLede}</p>
                 </div>
-                <div className="info-grid">
-                    {gettingAround.map(card => {
-                        const Icon = INFO_ICONS[card.icon];
-                        return (
-                            <article key={card.id} className="info-card">
-                                <div className="info-card__head">
-                                    <span className="info-card__icon" aria-hidden="true">
-                                        <Icon size={20} />
-                                    </span>
-                                    <h3>{card.title}</h3>
-                                </div>
-                                <ul>
-                                    {card.points.map(point => (
-                                        <li key={point}>{money(point)}</li>
-                                    ))}
-                                </ul>
-                            </article>
-                        );
-                    })}
-                </div>
+                <InfoCards cards={gettingAround} money={money} />
             </section>
 
             <section className="essentials-section" aria-labelledby="tickets-heading">
@@ -248,26 +259,7 @@ export function EssentialsPage({
                         Money, Sundays, safety &amp; small print
                     </h2>
                 </div>
-                <div className="info-grid">
-                    {touristInfo.map(card => {
-                        const Icon = INFO_ICONS[card.icon];
-                        return (
-                            <article key={card.id} className="info-card">
-                                <div className="info-card__head">
-                                    <span className="info-card__icon" aria-hidden="true">
-                                        <Icon size={20} />
-                                    </span>
-                                    <h3>{card.title}</h3>
-                                </div>
-                                <ul>
-                                    {card.points.map(point => (
-                                        <li key={point}>{money(point)}</li>
-                                    ))}
-                                </ul>
-                            </article>
-                        );
-                    })}
-                </div>
+                <InfoCards cards={touristInfo} money={money} />
             </section>
 
             <section className="essentials-section" aria-labelledby="phrases-heading">

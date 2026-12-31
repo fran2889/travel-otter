@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+
+import { CATEGORY_META, categoryStyle } from './categories';
+
+describe('category styling', () => {
+    it('exposes the category palette as CSS custom properties', () => {
+        const meta = CATEGORY_META.sights;
+        expect(categoryStyle(meta)).toEqual({
+            '--cat-color': meta.color,
+            '--cat-soft': meta.soft,
+            '--cat-ink': meta.ink,
+        });
+    });
+});

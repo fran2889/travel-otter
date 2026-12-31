@@ -24,7 +24,8 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-            - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+
+            - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
               id: app-token
               with:
                   client-id: ${{ secrets.RELEASE_APP_ID }}
@@ -32,13 +33,12 @@ jobs:
                   permission-contents: write
                   permission-issues: write
                   permission-pull-requests: write
-            - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+
+            - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
               id: release
               with:
                   token: ${{ steps.app-token.outputs.token }}
 
-            # release_created is true only in the creating run; the tag must
-            # name this commit.
             - name: Verify the release commit
               if: ${{ steps.release.outputs.release_created }}
               env:
@@ -54,20 +54,18 @@ jobs:
 
             - name: Verify tag matches package version
               if: ${{ steps.release.outputs.release_created }}
-              shell: bash
               env:
                   TAG: ${{ steps.release.outputs.tag_name }}
               run: |
                   version="$(node -p "require('./package.json').version")"
                   if [ "${TAG}" != "v${version}" ]; then
-                    echo "::error::Tag ${TAG} does not match package.json version v${version}"
-                    exit 1
+                      echo "::error::Tag ${TAG} does not match package.json version v${version}"
+                      exit 1
                   fi
 
             - name: Compute Pages base path
               id: base
               if: ${{ steps.release.outputs.release_created }}
-              shell: bash
               run: |
                   repo_name="${GITHUB_REPOSITORY#*/}"
                   owner="${GITHUB_REPOSITORY_OWNER}"
@@ -77,12 +75,13 @@ jobs:
                       echo "path=/${repo_name}/" >> "$GITHUB_OUTPUT"
                   fi
 
-            - name: Build
+            - name: Build artifacts
               if: ${{ steps.release.outputs.release_created }}
               env:
-                  # Project sites deploy under /<repo>/. For a user site (<owner>.github.io) the
-                  # computed path is /. With a custom domain, set a repository variable
-                  # VITE_BASE_PATH=/ to override (Settings → Secrets and variables → Actions → Variables).
+                  # Project sites deploy under /<repo>/. For a user site
+                  # (<owner>.github.io) the computed path is /. With a custom domain,
+                  # set a repository variable VITE_BASE_PATH=/ to override
+                  # (Settings → Secrets and variables → Actions → Variables).
                   VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || steps.base.outputs.path }}
               run: npm run build
 

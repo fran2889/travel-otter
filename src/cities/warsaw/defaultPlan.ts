@@ -1,11 +1,11 @@
 import type { ScheduleEntry } from '../../types';
 
 /**
- * A curated, realistic two-day starting itinerary.
- * Users can edit, move or clear every stop; the app stores their version locally.
+ * A recommended, realistic two-day itinerary that users can add a day at a time
+ * (Day 1 or both days) to a blank plan. Every stop stays editable once added.
  * Days 1–2 are not tied to calendar weekdays: once trip dates are set they map
  * onto the first two dates, and the Plan page flags closures/free days for each
- * stop. Extra curated ideas below are for Day 3+ or any other day.
+ * stop. Extra ideas below are for Day 3+ or any other day.
  */
 export const DEFAULT_SCHEDULE: ScheduleEntry[] = [
     // Day 1 — Old Town, properly
