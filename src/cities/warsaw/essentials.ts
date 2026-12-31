@@ -232,33 +232,7 @@ export const PHRASES: Phrase[] = [
 ];
 
 export const SOURCES: CitySource[] = [
-    {
-        label: 'Royal Castle — opening hours & ticket prices',
-        url: 'https://www.zamek-krolewski.pl/en/godziny-otwarcia-i-ceny-biletow',
-    },
-    {
-        label: 'Royal Łazienki — opening hours & free Fridays',
-        url: 'https://www.lazienki-krolewskie.pl/en/zwiedzanie/godziny-otwarcia',
-    },
-    {
-        label: 'Museum of Warsaw — tickets, hours & free Thursdays',
-        url: 'https://muzeumwarszawy.pl/en/visit/',
-    },
-    { label: 'Fotoplastikon Warszawski — hours & prices', url: 'https://fotoplastikonwarszawski.pl/' },
-    { label: 'Warsaw Rising Museum — hours & tickets', url: 'https://www.1944.pl/en/' },
-    { label: 'Neon Museum — hours & tickets', url: 'https://www.neonmuzeum.org/english' },
-    {
-        label: 'POLIN Museum — opening hours & admission',
-        url: 'https://polin.pl/en/planning-your-visit/basic-information',
-    },
-    { label: 'Wilanów Palace — opening hours & free Thursdays', url: 'https://www.wilanow-palac.pl/en/opening-hours' },
-    { label: 'Palace of Culture and Science — viewing terrace', url: 'https://www.pkin.pl/en/viewing-terrace/' },
-    { label: 'National Museum in Warsaw — visit & tickets', url: 'https://www.mnw.art.pl/en/visit/' },
-    { label: 'Copernicus Science Centre — opening hours', url: 'https://www.kopernik.org.pl/en/visit/opening-hours' },
-    { label: 'Highline Warsaw — tickets & opening hours', url: 'https://highlinewarsaw.com/en/tickets/' },
     { label: 'OurAirports — open airport data', url: 'https://ourairports.com/data/' },
-    { label: 'Walkative — Historic Centre walking tour', url: 'https://walkative.eu/warsaw/warsaw-historic-centre/' },
-    { label: 'Orange Umbrella — Old Town walking tour', url: 'https://orangeumbrella.pl/old-town/' },
     { label: 'Go To Warsaw — getting around Warsaw', url: 'https://go2warsaw.pl/en/getting-around-warsaw/' },
     { label: 'Go To Warsaw — getting to Warsaw', url: 'https://go2warsaw.pl/en/getting-to-warsaw/' },
     { label: 'Go To Warsaw — good to know', url: 'https://go2warsaw.pl/en/good-to-know/' },

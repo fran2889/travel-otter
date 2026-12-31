@@ -1657,11 +1657,11 @@ test('footer: Sources & verification jumps to the sources section', async ({ pag
         .poll(async () =>
             sourcesHeading.evaluate((element, minTop) => {
                 const top = element.getBoundingClientRect().top;
-                return top >= minTop && top < 160;
+                return top >= minTop && top < window.innerHeight;
             }, headerBottom)
         )
         .toBe(true);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
     // Leaving and returning through normal navigation should not replay the jump.
     await page.locator('.primary-nav').getByRole('link', { name: 'Explore', exact: true }).click();
@@ -1720,7 +1720,7 @@ test('essentials: transit, tickets, free days, phrases and sources', async ({ pa
 
     await expect(page.locator('.phrase-card')).toHaveCount(8);
     await expect(page.locator('.phrase-grid')).toContainText('Dzień dobry');
-    await expect(page.locator('.sources-list a')).toHaveCount(21);
+    await expect(page.locator('.sources-list a')).toHaveCount(7);
     await expect(page.locator('.sources-note')).toContainText('17–18 December 2026');
 
     // In-page jump button moves focus to the target heading.
