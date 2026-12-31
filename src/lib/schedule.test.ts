@@ -91,7 +91,7 @@ describe('sorting & conflicts', () => {
         expect(
             findConflicts(entries, { placeId: 'barbican', day: 1, time: '23:45' }, PLACES_BY_ID).map(e => e.id)
         ).toEqual(['late']);
-        // A slot starting exactly when the previous stop ends is not a conflict.
+        // An early-morning candidate on the same day does not overlap the late-night stop.
         expect(findConflicts(entries, { placeId: 'barbican', day: 1, time: '00:15' }, PLACES_BY_ID)).toEqual([]);
     });
 
