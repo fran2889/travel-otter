@@ -84,6 +84,24 @@ function clusterIcon(count: number): L.DivIcon {
     });
 }
 
+function mapPoints(places: readonly Place[], hotel: Hotel | null): L.LatLngTuple[] {
+    const points: L.LatLngTuple[] = places.map(place => [place.lat, place.lng]);
+    if (hotel) points.push([hotel.lat, hotel.lng]);
+    return points;
+}
+
+function fitMapPoints(map: L.Map, points: L.LatLngTuple[], padding: number, animate: boolean): void {
+    map.fitBounds(L.latLngBounds(points), { padding: [padding, padding], maxZoom: 13, animate });
+}
+
+function moveMapTo(map: L.Map, target: L.LatLngExpression, zoom: number, animate: boolean): void {
+    if (animate) {
+        map.flyTo(target, zoom, { duration: 0.55 });
+    } else {
+        map.setView(target, zoom, { animate: false });
+    }
+}
+
 export function MapView({
     places,
     selectedId,
@@ -221,10 +239,9 @@ export function MapView({
         const map = mapRef.current;
         if (!didInitialFitRef.current && map && places.length > 0) {
             didInitialFitRef.current = true;
-            const points: L.LatLngTuple[] = places.map(place => [place.lat, place.lng]);
-            if (hotelRef.current) points.push([hotelRef.current.lat, hotelRef.current.lng]);
+            const points = mapPoints(places, hotelRef.current);
             if (points.length > 1) {
-                map.fitBounds(L.latLngBounds(points), { padding: [44, 44], maxZoom: 13, animate: false });
+                fitMapPoints(map, points, 44, false);
             }
         }
     }, [places, selectedId, favouriteIds, pickMode]);
@@ -324,24 +341,18 @@ export function MapView({
         }
     }, [selectedId, places, pickMode]);
 
-    const fitAllPlaces = (animate: boolean) => {
+    const fitAllPlaces = () => {
         const map = mapRef.current;
         if (!map) return;
-        if (!animate) lastFlownIdRef.current = null;
         const reducedMotion = prefersReducedMotion();
-        const points: L.LatLngTuple[] = places.map(place => [place.lat, place.lng]);
-        if (hotel) points.push([hotel.lat, hotel.lng]);
+        const points = mapPoints(places, hotel);
         if (points.length === 0) return;
         if (points.length === 1 && points[0]) {
             lastFlownIdRef.current = null;
-            if (reducedMotion) {
-                map.setView(points[0], 17, { animate: false });
-            } else {
-                map.flyTo(points[0], 17, { duration: 0.55 });
-            }
+            moveMapTo(map, points[0], 17, !reducedMotion);
             return;
         }
-        map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 13, animate: !reducedMotion });
+        fitMapPoints(map, points, 48, !reducedMotion);
     };
 
     const handleRecenter = () => {
@@ -350,19 +361,12 @@ export function MapView({
         const map = mapRef.current;
         if (!map) return;
         const reducedMotion = prefersReducedMotion();
-        const points: L.LatLngTuple[] = places.map(place => [place.lat, place.lng]);
-        if (hotel) points.push([hotel.lat, hotel.lng]);
+        const points = mapPoints(places, hotel);
         if (points.length > 1) {
-            map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 13, animate: !reducedMotion });
-        } else if (reducedMotion) {
-            map.setView(mapConfig.center, mapConfig.zoom, { animate: false });
+            fitMapPoints(map, points, 48, !reducedMotion);
         } else {
-            map.flyTo(mapConfig.center, mapConfig.zoom, { duration: 0.55 });
+            moveMapTo(map, mapConfig.center, mapConfig.zoom, !reducedMotion);
         }
-    };
-
-    const handleFit = () => {
-        fitAllPlaces(true);
     };
 
     return (
@@ -386,7 +390,7 @@ export function MapView({
                 <button
                     type="button"
                     className="map-control-btn"
-                    onClick={handleFit}
+                    onClick={fitAllPlaces}
                     aria-label="Fit all visible places on the map"
                     title="Fit all places"
                 >
