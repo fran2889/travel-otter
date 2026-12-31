@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/fran2889/travel-otter/compare/v0.2.0...v0.3.0) (2026-12-31)
+
+
+### Features
+
+* make the recommended plan opt-in and filter planned places ([#43](https://github.com/fran2889/travel-otter/issues/43)) ([07f13e7](https://github.com/fran2889/travel-otter/commit/07f13e7003041d9eccd5e7ed3b1823501ffa4d68))
+
+
+### Bug Fixes
+
+* **consistency:** align plan labels and date/currency helpers ([#45](https://github.com/fran2889/travel-otter/issues/45)) ([74ff1c3](https://github.com/fran2889/travel-otter/commit/74ff1c3cf88880314049efdb266dfadf6f19d3fd))
+* patch glob audit advisory ([#49](https://github.com/fran2889/travel-otter/issues/49)) ([9722ff8](https://github.com/fran2889/travel-otter/commit/9722ff8b438b0c65dae4819faeed674a2926ab02))
+* patch minimatch advisory and align CI workflows ([#42](https://github.com/fran2889/travel-otter/issues/42)) ([0116204](https://github.com/fran2889/travel-otter/commit/0116204d0a4992dfeed84c9605a47f3e07de8cde))
+* remove place-linked duplicates from essentials sources ([#41](https://github.com/fran2889/travel-otter/issues/41)) ([d94174c](https://github.com/fran2889/travel-otter/commit/d94174c17adb2feabb67d6914d5c2c603d45f635))
+
 ## [0.2.0](https://github.com/fran2889/travel-otter/compare/v0.1.0...v0.2.0) (2026-12-29)
 
 
