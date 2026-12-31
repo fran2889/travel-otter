@@ -1,5 +1,5 @@
 import type { Coordinates, DayId, Hotel, Place, ScheduleEntry } from '../types';
-import { getLeg, type LegInfo } from './geo';
+import { formatKm, getLeg, type LegInfo } from './geo';
 import { entriesForDay } from './schedule';
 
 export interface DaySummary {
@@ -110,32 +110,75 @@ export function summarizePlan(
     dayIds: DayId[] = [1, 2]
 ): PlanSummary {
     const ids = new Set<DayId>([...dayIds, ...entries.map(entry => entry.day)]);
+    const sortedDays = [...ids].sort((a, b) => a - b);
     const perDay: Record<number, DaySummary> = {};
-    for (const day of [...ids].sort((a, b) => a - b)) {
-        perDay[day] = summarizeDay(entries, day, placesById, hotel);
+    const totals = {
+        stopCount: 0,
+        minCost: 0,
+        maxCost: 0,
+        freeAlwaysCount: 0,
+        freeDayCount: 0,
+        tipCount: 0,
+        walkKm: 0,
+        walkMin: 0,
+        transitHops: 0,
+    };
+    for (const day of sortedDays) {
+        const summary = summarizeDay(entries, day, placesById, hotel);
+        perDay[day] = summary;
+        totals.stopCount += summary.stopCount;
+        totals.minCost += summary.minCost;
+        totals.maxCost += summary.maxCost;
+        totals.freeAlwaysCount += summary.freeAlwaysCount;
+        totals.freeDayCount += summary.freeDayCount;
+        totals.tipCount += summary.tipCount;
+        totals.walkKm += summary.walkKm;
+        totals.walkMin += summary.walkMin;
+        totals.transitHops += summary.transitHops;
     }
 
-    const days = Object.values(perDay);
-    return {
-        stopCount: days.reduce((sum, day) => sum + day.stopCount, 0),
-        minCost: days.reduce((sum, day) => sum + day.minCost, 0),
-        maxCost: days.reduce((sum, day) => sum + day.maxCost, 0),
-        freeAlwaysCount: days.reduce((sum, day) => sum + day.freeAlwaysCount, 0),
-        freeDayCount: days.reduce((sum, day) => sum + day.freeDayCount, 0),
-        tipCount: days.reduce((sum, day) => sum + day.tipCount, 0),
-        walkKm: days.reduce((sum, day) => sum + day.walkKm, 0),
-        walkMin: days.reduce((sum, day) => sum + day.walkMin, 0),
-        transitHops: days.reduce((sum, day) => sum + day.transitHops, 0),
-        perDay,
-    };
+    return { ...totals, perDay };
+}
+
+export interface HotelDistance {
+    /** Walking route length in kilometres. */
+    routeKm: number;
+    /** Straight-line distance in kilometres. */
+    straightKm: number;
+    /** Walking estimate in minutes (derived from routeKm). */
+    minutes: number;
+    /** Whether the straight-line distance is close enough to walk. */
+    walkable: boolean;
 }
 
 /** Distance from the hotel to a place, with a walking estimate when it is close enough. */
-export function distanceFromHotel(
-    hotel: Hotel | null,
-    place: Coordinates
-): { km: number; minutes: number; walkable: boolean } | null {
+export function distanceFromHotel(hotel: Hotel | null, place: Coordinates): HotelDistance | null {
     if (!hotel) return null;
     const leg = getLeg(hotel, place);
-    return { km: leg.straightKm, minutes: leg.minutes, walkable: leg.walkable };
+    return {
+        routeKm: leg.routeKm,
+        straightKm: leg.straightKm,
+        minutes: leg.minutes,
+        walkable: leg.walkable,
+    };
+}
+
+interface HotelDistanceFormatOptions {
+    /** Optional origin phrase, e.g. "hotel" or "your hotel". */
+    fromLabel?: string;
+    /** Append the walking route distance in parentheses for walkable places. */
+    includeWalkDistance?: boolean;
+}
+
+/** Human-readable hotel distance: walk time for walkable places, straight-line km otherwise. */
+export function formatHotelDistance(
+    distance: HotelDistance,
+    { fromLabel, includeWalkDistance = false }: HotelDistanceFormatOptions = {}
+): string {
+    const suffix = fromLabel ? ` from ${fromLabel}` : '';
+    if (distance.walkable) {
+        const walk = `${distance.minutes} min walk${suffix}`;
+        return includeWalkDistance ? `${walk} (${formatKm(distance.routeKm)})` : walk;
+    }
+    return `${formatKm(distance.straightKm)}${suffix}`;
 }

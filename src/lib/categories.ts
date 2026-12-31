@@ -1,4 +1,5 @@
 import { Building2, CalendarHeart, Landmark, type LucideIcon, Sparkles, Trees, UtensilsCrossed } from 'lucide-react';
+import type { CSSProperties } from 'react';
 
 import type { Category } from '../types';
 
@@ -84,3 +85,12 @@ export const CATEGORY_META: Record<Category, CategoryMeta> = {
 };
 
 export const CATEGORY_LIST: CategoryMeta[] = CATEGORY_ORDER.map(id => CATEGORY_META[id]);
+
+/** CSS custom properties that theme a place surface with its category colours. */
+export function categoryStyle(meta: CategoryMeta): CSSProperties {
+    return {
+        '--cat-color': meta.color,
+        '--cat-soft': meta.soft,
+        '--cat-ink': meta.ink,
+    } as CSSProperties;
+}

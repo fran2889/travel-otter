@@ -2,14 +2,11 @@ import {
     ArrowRight,
     BedDouble,
     BusFront,
-    CalendarCheck,
     CalendarPlus,
     CalendarRange,
     Check,
     Circle,
-    Coins,
     Footprints,
-    Heart,
     Info,
     Luggage,
     MapPin,
@@ -17,17 +14,17 @@ import {
     SearchX,
     X,
 } from 'lucide-react';
-import { type CSSProperties, type FormEvent, type MouseEvent, useEffect, useMemo } from 'react';
+import { type FormEvent, type MouseEvent, useEffect, useMemo } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { PlaceCard } from '../components/PlaceCard';
+import { PlaceFilterBar } from '../components/PlaceFilterBar';
 import { SearchField } from '../components/SearchField';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { CATEGORY_LIST } from '../lib/categories';
+import { usePlaceFilters } from '../hooks/usePlaceFilters';
 import { pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
 import { prefersReducedMotion } from '../lib/motion';
-import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';
 import { cityStorageKeys } from '../lib/storage';
 import type { Currency, ExchangeRate, ExploreFilters, Hotel, ScheduleEntry, TabId, TripDates } from '../types';
 
@@ -99,26 +96,22 @@ export function ExplorePage({
         () => places.filter(place => place.category === 'sights' || place.category === 'museums').length,
         [places]
     );
+    const starterDays = useMemo(
+        () => Array.from({ length: city.defaultDayCount }, (_, index) => index + 1),
+        [city.defaultDayCount]
+    );
     const curated = useMemo(() => summarizePlan(defaultSchedule, placesById), [defaultSchedule, placesById]);
     const HeroArt = city.heroArt;
-    const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
-    const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
-    const plannedIds = useMemo(() => new Set(scheduleByPlace.keys()), [scheduleByPlace]);
-
-    const filteredPlaces = useMemo(
-        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, plannedIds, currency, exchangeRate }),
-        [filters, favouriteSet, plannedIds, currency, exchangeRate, places]
-    );
-
-    const activeFilterCount = countActiveFilters(filters);
-
-    const patchFilters = (patch: Partial<ExploreFilters>) => {
-        onFiltersChange({ ...filters, ...patch });
-    };
-
-    const clearFilters = () => {
-        onFiltersChange({ ...DEFAULT_EXPLORE_FILTERS });
-    };
+    const { favouriteSet, scheduleByPlace, plannedIds, filteredPlaces, activeFilterCount, patchFilters, clearFilters } =
+        usePlaceFilters({
+            places,
+            favourites,
+            schedule,
+            filters,
+            currency,
+            exchangeRate,
+            onFiltersChange,
+        });
 
     const handleHeroSearch = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -336,7 +329,7 @@ export function ExplorePage({
                 </div>
 
                 <div className="day-grid">
-                    {([1, 2] as const).map(day => {
+                    {starterDays.map(day => {
                         const meta = city.getDayMeta(day);
                         const stats = curated.perDay[day] ?? summarizeDay(defaultSchedule, day, placesById);
                         return (
@@ -374,7 +367,7 @@ export function ExplorePage({
                     })}
                     <article className="day-card day-card--extra">
                         <span className="day-card__number" aria-hidden="true" />
-                        <p className="eyebrow">Day 3 and beyond · optional</p>
+                        <p className="eyebrow">Day {city.defaultDayCount + 1} and beyond · optional</p>
                         <h3>Extra days, more {city.name}</h3>
                         <p className="day-card__kicker">{city.copy.extraDaysKicker}</p>
                         <p className="day-card__summary">
@@ -408,90 +401,19 @@ export function ExplorePage({
                     </p>
                 </div>
 
-                <div className="filter-bar" role="search" aria-label="Filter places">
-                    <div className="filter-bar__row">
-                        <SearchField
-                            id="place-search"
-                            value={filters.query}
-                            onChange={query => patchFilters({ query })}
-                            ariaLabel="Search places"
-                            clearLabel="Clear search"
-                        />
-
-                        <div className="filter-bar__toggles">
-                            <button
-                                type="button"
-                                className={`chip chip--toggle chip--free${filters.freeOnly ? ' is-active' : ''}`}
-                                aria-pressed={filters.freeOnly}
-                                onClick={() => patchFilters({ freeOnly: !filters.freeOnly })}
-                            >
-                                <Coins size={15} aria-hidden="true" />
-                                Free or free-day
-                            </button>
-                            <button
-                                type="button"
-                                className={`chip chip--toggle chip--fav${filters.favouritesOnly ? ' is-active' : ''}`}
-                                aria-pressed={filters.favouritesOnly}
-                                onClick={() => patchFilters({ favouritesOnly: !filters.favouritesOnly })}
-                            >
-                                <Heart
-                                    size={15}
-                                    fill={filters.favouritesOnly ? 'currentColor' : 'none'}
-                                    aria-hidden="true"
-                                />
-                                Favourites
-                                <span className="chip__count">{favourites.length}</span>
-                            </button>
-                            <button
-                                type="button"
-                                className={`chip chip--toggle chip--planned${filters.hidePlanned ? ' is-active' : ''}`}
-                                aria-pressed={filters.hidePlanned}
-                                onClick={() => patchFilters({ hidePlanned: !filters.hidePlanned })}
-                            >
-                                <CalendarCheck size={15} aria-hidden="true" />
-                                Hide planned
-                                <span className="chip__count">{plannedIds.size}</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="filter-bar__row filter-bar__row--bottom">
-                        <div className="filter-chips" role="group" aria-label="Filter by category">
-                            <button
-                                type="button"
-                                className={`chip chip--category${filters.category === 'all' ? ' is-active' : ''}`}
-                                aria-pressed={filters.category === 'all'}
-                                onClick={() => patchFilters({ category: 'all' })}
-                            >
-                                All
-                                <span className="chip__count">{places.length}</span>
-                            </button>
-                            {CATEGORY_LIST.map(meta => {
-                                const Icon = meta.icon;
-                                const count = places.filter(place => place.category === meta.id).length;
-                                const active = filters.category === meta.id;
-                                const style = { '--chip-color': meta.color } as CSSProperties;
-                                return (
-                                    <button
-                                        key={meta.id}
-                                        type="button"
-                                        className={`chip chip--category${active ? ' is-active' : ''}`}
-                                        style={style}
-                                        aria-pressed={active}
-                                        onClick={() => patchFilters({ category: meta.id })}
-                                    >
-                                        <Icon size={14} aria-hidden="true" />
-                                        {meta.label}
-                                        <span className="chip__count">{count}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        <p className="filter-count" role="status" aria-live="polite">
-                            Showing <strong>{filteredPlaces.length}</strong> of {places.length} places
-                        </p>
-                    </div>
-                </div>
+                <PlaceFilterBar
+                    variant="explore"
+                    searchId="place-search"
+                    searchAriaLabel="Search places"
+                    searchClearLabel="Clear search"
+                    filters={filters}
+                    places={places}
+                    filteredCount={filteredPlaces.length}
+                    favouritesCount={favourites.length}
+                    plannedCount={plannedIds.size}
+                    activeFilterCount={activeFilterCount}
+                    patchFilters={patchFilters}
+                />
 
                 <p className="filter-note">
                     <Info size={14} aria-hidden="true" />

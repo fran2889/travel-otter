@@ -1,14 +1,15 @@
-import { AlertTriangle, CalendarCheck, CalendarDays, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
-import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CalendarCheck, Clock, MapPin, Plus, Trash2, X } from 'lucide-react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
-import { CATEGORY_META } from '../lib/categories';
+import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/dates';
 import { type DateAdviceStatus, getPlaceDateStatus } from '../lib/dateStatus';
-import { formatDuration } from '../lib/format';
+import { formatDuration, pluralize } from '../lib/format';
 import {
     countEntriesByDay,
+    DEFAULT_START_TIME,
     entriesForDay,
     findConflicts,
     findNextFreeTime,
@@ -19,6 +20,7 @@ import {
 } from '../lib/schedule';
 import type { Currency, DayId, ExchangeRate, Place, ScheduleEntry, TripDates } from '../types';
 import { Modal } from './Modal';
+import { CategoryBadge, PlaceTimingMeta } from './PlacePrimitives';
 
 interface ScheduleDialogProps {
     place: Place;
@@ -71,7 +73,6 @@ export function ScheduleDialog({
     const [time, setTime] = useState<string>(existingEntry?.time ?? suggested.time);
 
     const meta = CATEGORY_META[place.category];
-    const Icon = meta.icon;
     const valid = isValidTime(time);
     const conflicts = valid
         ? findConflicts(
@@ -118,17 +119,13 @@ export function ScheduleDialog({
     );
     const selectedDayLabel = selectedDate ? formatDayDate(selectedDate) : `Day ${day}`;
 
-    const categoryStyle = {
-        '--cat-color': meta.color,
-        '--cat-soft': meta.soft,
-        '--cat-ink': meta.ink,
-    } as CSSProperties;
+    const placeStyle = categoryStyle(meta);
 
     const previewEntry: ScheduleEntry = {
         id: existingEntry?.id ?? 'preview',
         placeId: place.id,
         day,
-        time: valid ? time : '09:00',
+        time: valid ? time : DEFAULT_START_TIME,
     };
     const range = formatTimeRange(previewEntry, place);
 
@@ -163,28 +160,15 @@ export function ScheduleDialog({
                 </button>
             </div>
 
-            <div className="schedule-place" style={categoryStyle}>
-                <span className="badge badge--category">
-                    <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
-                    {meta.label}
-                </span>
+            <div className="schedule-place" style={placeStyle}>
+                <CategoryBadge meta={meta} />
                 <h3>{place.name}</h3>
                 <p className="schedule-place__meta">
                     <span>
                         <MapPin size={14} aria-hidden="true" />
                         {place.area}
                     </span>
-                    {place.eventDate ? (
-                        <span>
-                            <CalendarDays size={14} aria-hidden="true" />
-                            {place.eventDate}
-                        </span>
-                    ) : (
-                        <span>
-                            <Clock size={14} aria-hidden="true" />
-                            {formatDuration(place.durationMin)}
-                        </span>
-                    )}
+                    <PlaceTimingMeta place={place} />
                     <span>{convertMoneyText(place.costLabel, currency, exchangeRate)}</span>
                 </p>
             </div>
@@ -212,10 +196,10 @@ export function ScheduleDialog({
                                         <strong>{optionDate ? formatDayDate(optionDate) : `Day ${option}`}</strong>
                                         <small>
                                             {optionDate
-                                                ? `Day ${option} · ${count} ${count === 1 ? 'stop' : 'stops'}`
+                                                ? `Day ${option} · ${pluralize(count, 'stop', 'stops')}`
                                                 : outsideTrip
-                                                  ? `Outside trip dates · ${count} ${count === 1 ? 'stop' : 'stops'}`
-                                                  : `${city.getDayMeta(option).title} · ${count} ${count === 1 ? 'stop' : 'stops'}`}
+                                                  ? `Outside trip dates · ${pluralize(count, 'stop', 'stops')}`
+                                                  : `${city.getDayMeta(option).title} · ${pluralize(count, 'stop', 'stops')}`}
                                         </small>
                                         {adviceLabel ? (
                                             <small
@@ -231,7 +215,9 @@ export function ScheduleDialog({
                         })}
                     </div>
                     {daysScrollable ? (
-                        <p className="form-hint segmented-days-hint">Scroll to see all {dayOptions.length} days.</p>
+                        <p className="form-hint segmented-days-hint">
+                            Scroll to see all {pluralize(dayOptions.length, 'day', 'days')}.
+                        </p>
                     ) : null}
                     {canAddAnotherDay ? (
                         <button type="button" className="btn btn--ghost btn--sm add-day-btn" onClick={addAnotherDay}>
@@ -243,8 +229,7 @@ export function ScheduleDialog({
 
                 <section className="schedule-day-stops" aria-labelledby="schedule-day-stops-title">
                     <h3 id="schedule-day-stops-title" className="schedule-day-stops__title">
-                        {selectedDayLabel} · {selectedDayEntries.length}{' '}
-                        {selectedDayEntries.length === 1 ? 'stop' : 'stops'}
+                        {selectedDayLabel} · {pluralize(selectedDayEntries.length, 'stop', 'stops')}
                     </h3>
                     {selectedDayEntries.length === 0 ? (
                         <p className="schedule-day-stops__empty">Nothing else planned for this day yet.</p>

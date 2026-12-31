@@ -1489,12 +1489,6 @@ ol {
   border-color: var(--line-strong);
 }
 
-.hotel-card--compact {
-  gap: 0.8rem;
-  padding: 1rem;
-  border-radius: 18px;
-}
-
 .hotel-card__icon {
   width: 48px;
   height: 48px;
@@ -1511,12 +1505,6 @@ ol {
   color: var(--amber-ink);
 }
 
-.hotel-card--compact .hotel-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-
 .hotel-card__body {
   flex: 1;
   min-width: 0;
@@ -1529,10 +1517,6 @@ ol {
   font-weight: 650;
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-
-.hotel-card--compact .hotel-card__name {
-  font-size: 1.15rem;
 }
 
 .hotel-card__address,
