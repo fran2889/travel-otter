@@ -676,7 +676,5 @@ weekend.
 - The default preview screenshots in `public/screenshots/` are generated locally
   and should be refreshed with `npm run screenshots` if the landing design
   changes.
-- `npm audit --omit=dev` reports 0 vulnerabilities. A small dev-only advisory
-  currently exists in the build-time
-  `vite-plugin-pwa → workbox-build → glob/minimatch` chain and does not ship in
-  `dist/`.
+- `npm audit` reports 0 vulnerabilities, including the dev-only build-time
+  dependency chain that does not ship in `dist/`.
