@@ -161,7 +161,8 @@ export function PlanPage({
                     {!hasPlan ? null : matchedDays === recommendedDays.length && matchedDays > 0 ? (
                         <p className="plan-curated-note">
                             <CheckCircle2 size={16} aria-hidden="true" />
-                            Using the recommended {recommendedDays.length === 1 ? 'Day 1' : 'two-day'} plan
+                            Using the recommended{' '}
+                            {recommendedDays.length === 1 ? 'Day 1' : `${city.defaultDayCount}-day`} plan
                         </p>
                     ) : matchedDays > 0 && nextRecommendedDay !== undefined ? (
                         <>
@@ -352,7 +353,7 @@ export function PlanPage({
                                 onClick={() => onApplyRecommendedDays(recommendedDays.length)}
                             >
                                 <CalendarPlus size={16} aria-hidden="true" />
-                                Add two days
+                                Add {pluralize(recommendedDays.length, 'day', 'days')}
                             </button>
                         ) : null}
                     </div>
@@ -454,10 +455,10 @@ export function PlanPage({
             <section className="extra-ideas" aria-labelledby="extra-ideas-heading">
                 <div className="section-head section-head--compact">
                     <p className="eyebrow">For a longer stay</p>
-                    <h2 id="extra-ideas-heading">Extra ideas for Day 3 and beyond</h2>
+                    <h2 id="extra-ideas-heading">Extra ideas for Day {city.defaultDayCount + 1} and beyond</h2>
                     <p className="section-head__lede">
-                        The recommended route covers two days. If you’re staying longer, add these to any date in your
-                        trip — or any day if you haven’t set dates yet.
+                        The recommended route covers {pluralize(city.defaultDayCount, 'day', 'days')}. If you’re staying
+                        longer, add these to any date in your trip — or any day if you haven’t set dates yet.
                     </p>
                 </div>
                 <div className="extra-ideas__grid">

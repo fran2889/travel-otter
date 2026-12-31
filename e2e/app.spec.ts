@@ -25,7 +25,7 @@ function card(page: Page, name: string) {
 }
 
 async function addRecommendedPlan(page: Page, days: 1 | 2 = 2) {
-    await page.getByRole('button', { name: days === 1 ? 'Add one day' : 'Add two days' }).click();
+    await page.getByRole('button', { name: days === 1 ? 'Add one day' : 'Add 2 days' }).click();
 }
 
 async function fulfillJson(route: Route, payload: unknown, status = 200) {
@@ -237,7 +237,7 @@ test('first run: blank plan with opt-in recommended days, checklist and restore'
     const starterItem = page.locator('.setup-item').filter({ hasText: 'Starter plan' });
     await expect(starterItem.locator('.setup-item__status')).toHaveText('Not done');
     await expect(starterItem.getByRole('button', { name: 'Add one day' })).toBeVisible();
-    await expect(starterItem.getByRole('button', { name: 'Add two days' })).toBeVisible();
+    await expect(starterItem.getByRole('button', { name: 'Add 2 days' })).toBeVisible();
 
     await page.goto('/#/warsaw/plan');
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 0 · Day 2: 0');
@@ -261,7 +261,7 @@ test('first run: blank plan with opt-in recommended days, checklist and restore'
 
     await page.getByRole('button', { name: 'Add Day 2' }).click();
     await expect(page.locator('.timeline__item')).toHaveCount(12);
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await expect(page.getByRole('button', { name: 'Add Day 2' })).toHaveCount(0);
 
     await page
@@ -272,7 +272,7 @@ test('first run: blank plan with opt-in recommended days, checklist and restore'
     await expect(page.locator('.timeline__item')).toHaveCount(11);
     await page.getByRole('button', { name: 'Restore recommended plan' }).click();
     await expect(page.locator('.timeline__item')).toHaveCount(12);
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.timeline__item')).toHaveCount(11);
 
@@ -390,7 +390,7 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
     await addRecommendedPlan(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your days, your way');
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 5 · Day 2: 7');
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toHaveCount(0);
 
     // Add Barbican from Explore.
@@ -497,7 +497,7 @@ test('plan: add a stop, resolve a clash, move it, persist, undo removal', async 
         page.locator('.day-plan--1 .timeline__title-btn').filter({ hasText: 'Barbican & City Walls' })
     ).toHaveCount(0);
     await expect(page.locator('.plan-overview .stat-card').first()).toContainText('Day 1: 5 · Day 2: 7');
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toHaveCount(0);
 });
 
@@ -543,7 +543,7 @@ test('plan: reset button appears once the plan is modified', async ({ page }) =>
     await dialog.getByRole('button', { name: 'Add to plan' }).click();
     await expect(page.getByRole('button', { name: 'Restore recommended plan' })).toBeVisible();
     await page.getByRole('button', { name: 'Restore recommended plan' }).click();
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
 });
 
 test('plan: dates are read-only and hand editing to Trip', async ({ page }) => {
@@ -665,7 +665,7 @@ test('dates: set a trip range, schedule by date, get closure hints and use extra
     await expect(page.locator('.day-plan--1 .eyebrow')).toContainText('Day 1 · Mon 4 Jan');
     expect(await readStorage(page, STORAGE.tripDates)).toEqual({ startDate: '2027-01-04', endDate: '2027-01-05' });
     await page.getByRole('button', { name: 'Restore recommended plan' }).click();
-    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended two-day plan');
+    await expect(page.locator('.plan-curated-note')).toContainText('Using the recommended 2-day plan');
     await expect(page.locator('.trip-date-card__title')).toContainText('Mon 4 – Tue 5 Jan 2027');
     await expect(
         page.locator('.day-plan--2 .timeline__title-btn').filter({ hasText: 'Wilanów Palace & Gardens' })

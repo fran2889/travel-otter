@@ -25,6 +25,7 @@ describe('money formatting', () => {
         expect(formatMoney(30, 'PLN', RATE)).toBe('30 zł');
         expect(formatMoney(4.4, 'PLN', RATE)).toBe('4.40 zł');
         expect(formatCostRange(85, 274, 'PLN', RATE)).toBe('85–274 zł');
+        expect(formatCostRange(1300, 2830, 'PLN', RATE)).toBe('1,300–2,830 zł');
         expect(formatCostRange(30, 30, 'PLN', RATE)).toBe('30 zł');
     });
 
@@ -43,6 +44,9 @@ describe('money formatting', () => {
 
     it('describes the rate with its source and effective date', () => {
         expect(formatExchangeRateDescription(RATE)).toBe('€1 = 4.4470 zł · National Bank of Poland, 18 Dec 2026');
+        expect(formatExchangeRateDescription({ ...RATE, date: '2026-02-31' })).toBe(
+            '€1 = 4.4470 zł · National Bank of Poland, 2026-02-31'
+        );
     });
 });
 
@@ -91,6 +95,8 @@ describe('sanitising persisted currency state', () => {
         expect(sanitizeExchangeRate({ ...RATE, plnPerEur: 0 })).toBeNull();
         expect(sanitizeExchangeRate({ ...RATE, plnPerEur: 999 })).toBeNull();
         expect(sanitizeExchangeRate({ ...RATE, date: '18/12/2026' })).toBeNull();
+        expect(sanitizeExchangeRate({ ...RATE, date: '2026-02-31' })).toBeNull();
+        expect(sanitizeExchangeRate({ ...RATE, date: '2026-13-01' })).toBeNull();
         expect(sanitizeExchangeRate({ ...RATE, source: '' })).toBeNull();
         expect(sanitizeExchangeRate({ ...RATE, fetchedAt: 'not a date' })).toBeNull();
         expect(sanitizeExchangeRate(null)).toBeNull();
@@ -162,5 +168,14 @@ describe('fetchLatestExchangeRate', () => {
         );
         const rate = await fetchLatestExchangeRate(fetchImpl as never);
         expect(rate?.plnPerEur).toBe(4.4565);
+    });
+
+    it('rejects impossible calendar dates from both sources', async () => {
+        const fetchImpl = mockFetch(url =>
+            url.includes('frankfurter')
+                ? [{ date: '2026-02-31', base: 'EUR', quote: 'PLN', rate: 4.4565 }]
+                : { rates: [{ effectiveDate: '2026-02-31', mid: 4.447 }] }
+        );
+        expect(await fetchLatestExchangeRate(fetchImpl as never)).toBeNull();
     });
 });
