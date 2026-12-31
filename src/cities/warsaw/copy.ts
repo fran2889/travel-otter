@@ -6,7 +6,7 @@ export const WARSAW_COPY: CityCopy = {
     heroLede:
         'Old Town at dawn, pierogi for lunch, a 1905 3D theatre and a room full of neon at dusk — handpicked history, flavour and odd little corners for however long you stay.',
     shapeLede:
-        'The curated route begins with two very different rhythms: Day 1 covers the Old Town and Muranów, with a City Centre milk-bar lunch, then finishes by the Vistula; Day 2 crosses Saxon Garden, rides up the Palace of Culture terrace and unwinds in Łazienki before a stereoscopic theatre and a neon archive. Staying longer? Add extra ideas to Day 3 or any other date. Every stop is editable.',
+        'The recommended route begins with two very different rhythms: Day 1 covers the Old Town and Muranów, with a City Centre milk-bar lunch, then finishes by the Vistula; Day 2 crosses Saxon Garden, rides up the Palace of Culture terrace and unwinds in Łazienki before a stereoscopic theatre and a neon archive. Add the first day or both days to your plan, and extra ideas to Day 3 or any other date. Every stop is editable.',
     extraDaysKicker: 'Wilanów, Praga, museums and viewpoints',
     shortlistLede:
         'handpicked places, from market squares and milk bars to a 1905 3D theatre and a room full of neon. Tap the heart to save a favourite, or add a stop straight to your plan — we’ll suggest a time and warn you if it overlaps.',

@@ -164,7 +164,7 @@ export function sanitizeTripDates(value: unknown): TripDates | null {
 
 /**
  * Day numbers shown for a trip: the inclusive date range when dates are set,
- * otherwise the curated two-day fallback (extended if saved stops use more days).
+ * otherwise the two-day fallback (extended if saved stops use more days).
  */
 export function getDayIds(
     tripDates: TripDates | null,
