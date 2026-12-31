@@ -39,10 +39,22 @@ describe('shared place filters', () => {
         expect(filterPlaces(warsaw.places, filters(), context)).toHaveLength(warsaw.places.length);
     });
 
+    it('hides places already added to the plan when asked', () => {
+        const planned = new Set(['royal-castle', 'walks', 'gurudev-masterclass']);
+        const hidden = filterPlaces(warsaw.places, filters({ hidePlanned: true }), { ...context, plannedIds: planned });
+        expect(hidden).toHaveLength(warsaw.places.length - planned.size);
+        expect(hidden.some(place => planned.has(place.id))).toBe(false);
+        // Without the filter, planned places stay in the list.
+        expect(filterPlaces(warsaw.places, filters(), { ...context, plannedIds: planned })).toHaveLength(
+            warsaw.places.length
+        );
+    });
+
     it('counts active filters consistently', () => {
         expect(countActiveFilters(filters())).toBe(0);
         expect(countActiveFilters(filters({ query: '  ' }))).toBe(0);
         expect(countActiveFilters(filters({ category: 'food', freeOnly: true, query: 'vegan' }))).toBe(3);
         expect(countActiveFilters(filters({ favouritesOnly: true }))).toBe(1);
+        expect(countActiveFilters(filters({ hidePlanned: true }))).toBe(1);
     });
 });

@@ -1,20 +1,21 @@
 # Travel Otter
 
 An offline-ready PWA guide to Warsaw’s Old Town — handpicked places, unique
-local experiences, a curated two-day starter itinerary that grows with your trip
-dates, and the practical bits that make a stay easy.
+local experiences, a recommended two-day itinerary you can add a day at a time
+to fit your dates, and the practical bits that make a stay easy.
 
 > **40 handpicked places · date-driven itinerary · 6 sides of the city**
 
 ## What it does
 
 - **Explore** — a curated shortlist of 40 places across Sights, Museums, Events,
-  Food & drink, Outdoors and Offbeat. Filter by category, free entry or
-  favourites, and search without worrying about Polish diacritics (`paczki`
-  finds `pączki`). Each place detail links to its official page where one exists
-  and to a single navigation link that searches for the place by name and
-  address: Google Maps on desktop, Apple Maps on iOS and the phone’s default
-  maps app (`geo:`) on Android.
+  Food & drink, Outdoors and Offbeat. Places already added to the plan carry a
+  Planned badge and day/time, and a Hide planned toggle removes them from
+  Explore and the map. Filter by category, free entry or favourites, and search
+  without worrying about Polish diacritics (`paczki` finds `pączki`). Each place
+  detail links to its official page where one exists and to a single navigation
+  link that searches for the place by name and address: Google Maps on desktop,
+  Apple Maps on iOS and the phone’s default maps app (`geo:`) on Android.
 - **Events** — dated events appear as their own category with their fixed date,
   timed programme and venue. The listings are **Gurudev’s Masterclass** (6 Jan
   2027, Sheraton Grand Warsaw), **Warszawska Orkiestra Sentymentalna’s New
@@ -28,16 +29,17 @@ dates, and the practical bits that make a stay easy.
   shared Trip dates dialog opened by Explore’s state-aware CTA and setup
   checklist actions; every date in between becomes a schedulable day. The Plan
   tab shows those dates read-only and links back to Trip to change them. The
-  curated 12-stop starter itinerary maps onto the first two dates: Day 1 covers
-  the Old Town, a vegetarian milk-bar lunch, Royal Castle, POLIN and the
-  Vistula; Day 2 covers Kanonia, Saxon Garden, the Palace of Culture terrace,
-  Blikle, Łazienki, Fotoplastikon and the Neon Museum. Add any place to any trip
-  date, pick a start time, and get warnings for overlaps, weekday closures,
-  free-entry days and fixed-date events. Shortening the trip never deletes stops
-  — anything outside the range stays in an “Outside your trip dates” tray. Extra
-  curated ideas for Day 3+ include Wilanów, the Rising Museum, Copernicus,
-  Museum of Warsaw, the BUW rooftop, Praga and Highline. Every stop can be
-  moved, removed (with Undo) or reset back to the curated starter plan.
+  itinerary starts blank; the recommended 12-stop route is opt-in from the Plan
+  page or the Explore checklist, either as Day 1 (Old Town, a vegetarian
+  milk-bar lunch, Royal Castle, POLIN and the Vistula) or both days (adding
+  Kanonia, Saxon Garden, the Palace of Culture terrace, Blikle, Łazienki,
+  Fotoplastikon and the Neon Museum). Add any place to any trip date, pick a
+  start time, and get warnings for overlaps, weekday closures, free-entry days
+  and fixed-date events. Shortening the trip never deletes stops — anything
+  outside the range stays in an “Outside your trip dates” tray. Extra ideas for
+  Day 3+ include Wilanów, the Rising Museum, Copernicus, Museum of Warsaw, the
+  BUW rooftop, Praga and Highline. Every stop can be moved, removed (with Undo)
+  or restored to the recommended plan.
 - **Spend & walking estimates** — the plan totals food and entry costs (with
   free-day picks flagged), counts no-ticket stops, estimates walking distance
   and flags longer hops for transit.
@@ -49,8 +51,8 @@ dates, and the practical bits that make a stay easy.
   the last stored rate.
 - **Guided first run** — the Explore hero adapts to what is still missing,
   prompting for trip dates, then a hotel, then opening your plan. A dismissible
-  “Set up your trip” checklist tracks dates, hotel and flights with direct
-  actions and hides itself once everything is complete.
+  “Set up your trip” checklist tracks dates, hotel, flights and the starting
+  plan with direct actions and hides itself once everything is complete.
 - **Trip tab — dates, hotel & flights** — trip dates, hotel and flight
   management live together in their own tab. Pin a hotel by searching for a
   Warsaw address, using your current location or dropping a pin on the map; see
@@ -355,14 +357,14 @@ against official sources. The guide is independent and unsponsored. Always
 reconfirm before building a day around a free window, concert season or ticketed
 event.
 
-### Curated two-day plan (reviewed 18 December 2026)
+### Recommended two-day plan (reviewed 18 December 2026)
 
-|                                     | Starter plan                                                                                                                                                                 | Why it is shaped this way                                                                                                                                                                                                                                                                                                                                                                                                      |
+|                                     | Recommended plan                                                                                                                                                             | Why it is shaped this way                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Day 1 — Old Town, properly**      | 09:00 Walkative tour · 12:00 Wegetariański Bar Mleczny · 13:30 Royal Castle · 15:30 POLIN · 18:30 Vistula Boulevards                                                         | One orientation tour, then a strictly vegetarian milk-bar lunch and the two highest-impact sights on the same axis. The lunch stop is in the City Centre (about 15–30 minutes on foot or a short tram/bus ride from the Old Town); POLIN replaces the Museum of Warsaw in the default route as the city’s flagship history museum, while Museum of Warsaw remains an easy free-Thursday swap. Vistula is kept for the evening. |
 | **Day 2 — Gardens, skyline & neon** | 09:00 Kanonia · 09:50 Saxon Garden & Tomb of the Unknown Soldier · 11:00 Palace of Culture terrace · 12:20 Blikle · 13:40 Łazienki · 16:10 Fotoplastikon · 17:00 Neon Museum | Removes the Royal Route repeat (already walked on Day 1’s tour) and the optional BUW rooftop detour; adds the central Saxon Axis and the classic Palace of Culture panorama. Blikle, Łazienki, Fotoplastikon and Neon keep the afternoon playful and compact, with 20–50 minute gaps for walking or transit.                                                                                                                   |
 
-The starter plan remains **5 + 7 = 12 stops**, with **4 always-free stops**, **3
+The recommended plan is **5 + 7 = 12 stops**, with **4 always-free stops**, **3
 free-day picks** (Royal Castle Wed, POLIN Thu, Fotoplastikon Thu) and **3
 transit hops**; walking totals about **9.7 km** between nearby stops (about 5.3
 km on Day 1 and 4.4 km on Day 2). Because it includes venues closed on Mondays,
@@ -665,10 +667,10 @@ weekend.
 
 - Data is local to one browser/device (no account or sync).
 - One schedule entry per place. Trip dates are optional: without them the plan
-  falls back to two numbered starter days; with them, stops are scheduled by
-  calendar date and get weekday closure/free-day and fixed-event warnings. The
-  structured date rules cover weekday closures, key seasonal ranges and listed
-  events; always reconfirm holiday exceptions and seasonal hours in the prose.
+  falls back to two numbered days; with them, stops are scheduled by calendar
+  date and get weekday closure/free-day and fixed-event warnings. The structured
+  date rules cover weekday closures, key seasonal ranges and listed events;
+  always reconfirm holiday exceptions and seasonal hours in the prose.
 - Map tiles and live geocoding need a connection the first time; offline caching
   covers previously viewed map tiles.
 - The default preview screenshots in `public/screenshots/` are generated locally

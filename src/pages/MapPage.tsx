@@ -88,10 +88,11 @@ export function MapPage({
 
     const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
     const scheduleByPlace = useMemo(() => new Map(schedule.map(entry => [entry.placeId, entry])), [schedule]);
+    const plannedIds = useMemo(() => new Set(scheduleByPlace.keys()), [scheduleByPlace]);
 
     const visiblePlaces = useMemo(
-        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, currency, exchangeRate }),
-        [places, filters, favouriteSet, currency, exchangeRate]
+        () => filterPlaces(places, filters, { favouriteIds: favouriteSet, plannedIds, currency, exchangeRate }),
+        [places, filters, favouriteSet, plannedIds, currency, exchangeRate]
     );
 
     useEffect(() => {
@@ -118,7 +119,11 @@ export function MapPage({
     };
 
     const hasFilters =
-        filters.category !== 'all' || filters.freeOnly || filters.favouritesOnly || filters.query.trim() !== '';
+        filters.category !== 'all' ||
+        filters.freeOnly ||
+        filters.favouritesOnly ||
+        filters.hidePlanned ||
+        filters.query.trim() !== '';
 
     useEffect(() => {
         if (!selectedId) return;
@@ -218,6 +223,16 @@ export function MapPage({
                             />
                             Favourites
                             <span className="chip__count">{favourites.length}</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`chip chip--toggle chip--planned${filters.hidePlanned ? ' is-active' : ''}`}
+                            aria-pressed={filters.hidePlanned}
+                            onClick={() => patchFilters({ hidePlanned: !filters.hidePlanned })}
+                        >
+                            <CalendarCheck size={15} aria-hidden="true" />
+                            Hide planned
+                            <span className="chip__count">{plannedIds.size}</span>
                         </button>
                     </div>
                 </div>

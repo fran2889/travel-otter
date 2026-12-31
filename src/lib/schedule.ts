@@ -292,13 +292,35 @@ export function sanitizeFavourites(value: unknown, placesById: Record<string, Pl
     return cleaned;
 }
 
-/** True when the user's schedule still matches a city's curated starting plan (ignoring ids/order). */
-export function isCuratedPlan(entries: ScheduleEntry[], defaultSchedule: ScheduleEntry[]): boolean {
-    if (entries.length !== defaultSchedule.length) return false;
-    const signature = (list: ScheduleEntry[]) =>
-        list
-            .map(entry => `${entry.placeId}|${entry.day}|${entry.time}`)
-            .sort()
-            .join(';');
-    return signature(entries) === signature(defaultSchedule);
+/** Distinct day numbers in a city's recommended plan, in ascending order. */
+export function recommendedDayIds(recommended: ScheduleEntry[]): DayId[] {
+    return [...new Set(recommended.map(entry => entry.day))].sort((a, b) => a - b);
+}
+
+/** Copy of the recommended stops for the first `days` recommended days. */
+export function scheduleForDays(recommended: ScheduleEntry[], days: number): ScheduleEntry[] {
+    return recommended.filter(entry => entry.day <= days).map(entry => ({ ...entry }));
+}
+
+function planSignature(entries: ScheduleEntry[]): string {
+    return entries
+        .map(entry => `${entry.placeId}|${entry.day}|${entry.time}`)
+        .sort()
+        .join(';');
+}
+
+/**
+ * How many leading recommended days the user's schedule matches exactly (ignoring ids/order).
+ * Returns 0 when the plan is empty or has been modified beyond any recommended prefix.
+ */
+export function matchedRecommendedDays(entries: ScheduleEntry[], recommended: ScheduleEntry[]): number {
+    if (entries.length === 0) return 0;
+    const signature = planSignature(entries);
+    const dayIds = recommendedDayIds(recommended);
+    for (let index = dayIds.length - 1; index >= 0; index -= 1) {
+        const days = dayIds[index];
+        if (days === undefined) continue;
+        if (planSignature(scheduleForDays(recommended, days)) === signature) return days;
+    }
+    return 0;
 }
