@@ -19,7 +19,9 @@ import { Modal } from './Modal';
 
 type FieldKey = 'flightNumber' | 'city' | 'date' | 'departureTime' | 'arrivalTime';
 type FormErrors = Partial<Record<FieldKey, string>>;
-type AirportSearchModule = typeof import('../lib/airportSearch');
+interface AirportSearchModule {
+    searchAirports: (query: string, limit?: number) => AirportOption[];
+}
 
 const FIELD_IDS: Record<FieldKey, string> = {
     flightNumber: 'flight-number',
@@ -28,6 +30,8 @@ const FIELD_IDS: Record<FieldKey, string> = {
     departureTime: 'flight-depart',
     arrivalTime: 'flight-arrive',
 };
+
+const FIELD_KEYS: readonly FieldKey[] = ['flightNumber', 'city', 'date', 'departureTime', 'arrivalTime'];
 
 interface FlightDialogProps {
     initialDirection: FlightDirection;
@@ -169,7 +173,8 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
-            const firstKey = Object.keys(nextErrors)[0] as FieldKey;
+            const firstKey = FIELD_KEYS.find(key => Object.hasOwn(nextErrors, key));
+            if (!firstKey) return;
             document.getElementById(FIELD_IDS[firstKey])?.focus();
             return;
         }
@@ -188,6 +193,44 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
             flight?.id
         );
     };
+
+    function renderCitySuggestions() {
+        if (showSuggestions) {
+            return (
+                <ComboboxListbox
+                    id="flight-city-listbox"
+                    label="Airport suggestions"
+                    className="airport-suggestions"
+                    optionClassName="airport-option"
+                    options={citySuggestions}
+                    activeIndex={activeSuggestion}
+                    getOptionId={option => `flight-city-option-${option.iata}`}
+                    getOptionKey={option => option.iata}
+                    onActiveIndexChange={setActiveSuggestion}
+                    onSelect={selectAirport}
+                    renderOption={option => (
+                        <>
+                            <span className="airport-option__code">{option.iata}</span>
+                            <span className="airport-option__text">
+                                <strong>{option.name}</strong>
+                                <small>
+                                    {option.city}, {option.country}
+                                </small>
+                            </span>
+                        </>
+                    )}
+                />
+            );
+        }
+        if (cityListOpen && city.trim() !== '') {
+            return (
+                <p className="airport-empty" role="status">
+                    No European airports match “{city.trim()}” — keep typing to enter it manually.
+                </p>
+            );
+        }
+        return null;
+    }
 
     return (
         <Modal open onClose={onClose} labelledBy="flight-dialog-title">
@@ -310,35 +353,7 @@ export function FlightDialog({ initialDirection, tripDates, flight, onClose, onS
                             aria-describedby={errors.city ? 'flight-city-error flight-city-hint' : 'flight-city-hint'}
                         />
 
-                        {showSuggestions ? (
-                            <ComboboxListbox
-                                id="flight-city-listbox"
-                                label="Airport suggestions"
-                                className="airport-suggestions"
-                                optionClassName="airport-option"
-                                options={citySuggestions}
-                                activeIndex={activeSuggestion}
-                                getOptionId={option => `flight-city-option-${option.iata}`}
-                                getOptionKey={option => option.iata}
-                                onActiveIndexChange={setActiveSuggestion}
-                                onSelect={selectAirport}
-                                renderOption={option => (
-                                    <>
-                                        <span className="airport-option__code">{option.iata}</span>
-                                        <span className="airport-option__text">
-                                            <strong>{option.name}</strong>
-                                            <small>
-                                                {option.city}, {option.country}
-                                            </small>
-                                        </span>
-                                    </>
-                                )}
-                            />
-                        ) : cityListOpen && city.trim() !== '' ? (
-                            <p className="airport-empty" role="status">
-                                No European airports match “{city.trim()}” — keep typing to enter it manually.
-                            </p>
-                        ) : null}
+                        {renderCitySuggestions()}
                     </div>
                     <p className="form-hint" id="flight-city-hint">
                         Start typing a city, airport or IATA code (European airports). You can still type any city or

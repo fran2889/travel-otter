@@ -43,6 +43,17 @@ const HOTEL_GLYPH = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none"
 
 const PENDING_GLYPH = `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>`;
 
+function pickPanelHint(hasPendingPick: boolean, online: boolean): string {
+    if (hasPendingPick) {
+        return online
+            ? 'Check the pin on the map, then confirm this spot to save it as your hotel.'
+            : 'You’re offline — address lookup needs a connection. Confirming saves these coordinates so you can rename the hotel in Trip.';
+    }
+    return online
+        ? 'Click or tap anywhere on the map to place a temporary pin. You’ll confirm the spot before it saves.'
+        : 'You’re offline — address lookup needs a connection. Pick a spot on the map and it will save coordinates to rename in Trip.';
+}
+
 function placeIcon(place: Place, selected: boolean, favourite: boolean): L.DivIcon {
     const meta = CATEGORY_META[place.category];
     const glyph = `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CATEGORY_PIN_PATHS[place.category]}</svg>`;
@@ -74,8 +85,16 @@ function pendingIcon(): L.DivIcon {
 }
 
 function clusterIcon(count: number): L.DivIcon {
-    const size = count >= 8 ? 58 : count >= 4 ? 48 : 42;
-    const sizeClass = count >= 8 ? ' map-cluster--lg' : count >= 4 ? ' map-cluster--md' : '';
+    let size = 42;
+    let sizeClass = '';
+    if (count >= 4) {
+        size = 48;
+        sizeClass = ' map-cluster--md';
+    }
+    if (count >= 8) {
+        size = 58;
+        sizeClass = ' map-cluster--lg';
+    }
     return L.divIcon({
         className: 'map-cluster-icon',
         html: `<span class="map-cluster${sizeClass}"><strong>${count}</strong><small>places</small></span>`,
@@ -175,7 +194,10 @@ export function MapView({
             iconCreateFunction: cluster => clusterIcon(cluster.getChildCount()),
             clusterLabel: cluster => `${cluster.getChildCount()} places`,
         });
-        map.addLayer(clusterGroup as unknown as L.Layer);
+        if (!(clusterGroup instanceof L.Layer)) {
+            throw new Error('Marker cluster group is not a Leaflet layer.');
+        }
+        map.addLayer(clusterGroup);
         placesLayerRef.current = clusterGroup;
         hotelLayerRef.current = L.layerGroup().addTo(map);
         pendingLayerRef.current = L.layerGroup().addTo(map);
@@ -405,15 +427,7 @@ export function MapView({
                     </span>
                     <div className="map-pick-panel__text" role="status" aria-live="polite">
                         <strong>{pendingPick ? 'Temporary pin placed' : 'Drop your hotel pin'}</strong>
-                        <span>
-                            {pendingPick
-                                ? online
-                                    ? 'Check the pin on the map, then confirm this spot to save it as your hotel.'
-                                    : 'You’re offline — address lookup needs a connection. Confirming saves these coordinates so you can rename the hotel in Trip.'
-                                : online
-                                  ? 'Click or tap anywhere on the map to place a temporary pin. You’ll confirm the spot before it saves.'
-                                  : 'You’re offline — address lookup needs a connection. Pick a spot on the map and it will save coordinates to rename in Trip.'}
-                        </span>
+                        <span>{pickPanelHint(pendingPick !== null, online)}</span>
                     </div>
                     <div className="map-pick-panel__actions">
                         {pendingPick ? (

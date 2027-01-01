@@ -83,7 +83,7 @@ export function PlaceTimingMeta({ place, className, eventClassName }: PlaceTimin
 interface PlanActionsProps {
     variant: 'card' | 'detail' | 'map';
     place: Pick<Place, 'id' | 'name'>;
-    scheduleEntry?: ScheduleEntry | null;
+    scheduleEntry?: ScheduleEntry | null | undefined;
     tripDates: TripDates | null;
     onQuickAdd: (placeId: string) => void;
     onSchedule: (placeId: string) => void;
@@ -138,11 +138,10 @@ export function PlanActions({ variant, place, scheduleEntry, tripDates, onQuickA
     const secondaryClass = isMap ? 'btn btn--secondary btn--sm' : 'btn btn--secondary';
     const primaryIconSize = isMap ? 15 : 17;
     const secondaryIconSize = isMap ? 15 : 16;
-    const primaryLabel = scheduleEntry
-        ? variant === 'detail'
-            ? `Edit schedule · ${dayReference}, ${scheduleEntry.time}`
-            : 'Edit plan'
-        : 'Add to plan';
+    let primaryLabel = 'Add to plan';
+    if (scheduleEntry) {
+        primaryLabel = variant === 'detail' ? `Edit schedule · ${dayReference}, ${scheduleEntry.time}` : 'Edit plan';
+    }
 
     return (
         <>

@@ -6,8 +6,8 @@ interface HotelCardProps {
     hotel: Hotel | null;
     onOpenDialog: () => void;
     onPickOnMap: () => void;
-    onRemove?: () => void;
-    onShowOnMap?: () => void;
+    onRemove?: (() => void) | undefined;
+    onShowOnMap?: (() => void) | undefined;
 }
 
 export function HotelCard({ hotel, onOpenDialog, onPickOnMap, onRemove, onShowOnMap }: HotelCardProps) {

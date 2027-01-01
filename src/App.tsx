@@ -79,6 +79,10 @@ interface GuideAppProps {
 
 type ToastOptions = Pick<ToastMessage, 'persistent' | 'durationMs'>;
 
+function normalizeToastActions(action: ToastAction | ToastAction[]): ToastAction[] {
+    return Array.isArray(action) ? action : [action];
+}
+
 function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const city = useCity();
     const keys = cityStorageKeys(city.id);
@@ -129,12 +133,12 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const detailPlace = detailPlaceId ? city.placesById[detailPlaceId] : undefined;
 
     const showToast = useCallback((text: string, action?: ToastAction | ToastAction[], options?: ToastOptions) => {
-        const actions = action ? (Array.isArray(action) ? action : [action]) : undefined;
+        const actions = action === undefined ? undefined : normalizeToastActions(action);
         toastCounter.current += 1;
         setToast({
             id: toastCounter.current,
             text,
-            actions: actions && actions.length > 0 ? actions : undefined,
+            ...(actions && actions.length > 0 ? { actions } : {}),
             ...options,
         });
     }, []);

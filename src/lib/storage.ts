@@ -39,14 +39,13 @@ function getStorage(): Storage | null {
 }
 
 /** Read JSON from localStorage, returning the fallback on any error or validation failure. */
-export function readStore<T>(key: string, fallback: T, validate?: (value: unknown) => T | null): T {
+export function readStore<T>(key: string, fallback: T, validate: (value: unknown) => T | null): T {
     const storage = getStorage();
     if (!storage) return fallback;
     try {
         const raw = storage.getItem(key);
         if (raw === null) return fallback;
         const parsed: unknown = JSON.parse(raw);
-        if (!validate) return parsed as T;
         const validated = validate(parsed);
         return validated === null ? fallback : validated;
     } catch {

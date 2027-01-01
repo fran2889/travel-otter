@@ -10,6 +10,10 @@ import {
     readInstallDismissed,
 } from '../lib/install';
 
+function isBeforeInstallPromptEvent(event: Event): event is BeforeInstallPromptEvent {
+    return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event;
+}
+
 interface InstallPromptState {
     mode: InstallMode | null;
     promptInstall: () => Promise<void>;
@@ -25,7 +29,7 @@ export function useInstallPrompt(): InstallPromptState {
     useEffect(() => {
         const handleBeforeInstallPrompt = (event: Event) => {
             event.preventDefault();
-            setDeferredPrompt(event as BeforeInstallPromptEvent);
+            if (isBeforeInstallPromptEvent(event)) setDeferredPrompt(event);
         };
         const handleInstalled = () => {
             setStandalone(true);
