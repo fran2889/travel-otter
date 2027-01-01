@@ -4,15 +4,12 @@ import {
     type BeforeInstallPromptEvent,
     type InstallMode,
     installModeFor,
+    isBeforeInstallPromptEvent,
     isStandaloneMode,
     markInstallDismissed,
     promptForInstall,
     readInstallDismissed,
 } from '../lib/install';
-
-function isBeforeInstallPromptEvent(event: Event): event is BeforeInstallPromptEvent {
-    return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event;
-}
 
 interface InstallPromptState {
     mode: InstallMode | null;

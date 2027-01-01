@@ -44,20 +44,6 @@ const classMemberOrder = [
 
 const typeMemberOrder = ['signature', 'field', 'constructor', 'method'];
 
-// JSDoc is enforced on exported declarations, abstract members, and interface
-// signatures. Class members are optional.
-const exported = ':is(ExportNamedDeclaration, ExportDefaultDeclaration)';
-
-const exportedContracts = [
-    `${exported} > FunctionDeclaration`,
-    `${exported} > ClassDeclaration`,
-    `${exported} > ClassDeclaration > ClassBody > TSAbstractMethodDefinition`,
-    `${exported} > TSInterfaceDeclaration`,
-    `${exported} > TSInterfaceDeclaration > TSInterfaceBody > TSMethodSignature`,
-    `${exported} > VariableDeclaration > VariableDeclarator > ArrowFunctionExpression`,
-    `${exported} > VariableDeclaration > VariableDeclarator > FunctionExpression`,
-];
-
 const typescriptRules = {
     ...commonRules,
     // TypeScript-specific strict rules
@@ -225,52 +211,32 @@ export default [
         },
     },
     // 7. JSDoc validation for the exported API surface
-    // Temporary: all rules are warn; target is error; see #52.
+    // Disabled until #52 migrates existing declarations: as fixable rules, lint-staged's
+    // `eslint --fix` would otherwise insert stub JSDoc and bare @param/@returns tags.
     {
         files: ['src/**/*.{ts,tsx}'],
         ignores: ['src/**/*.test.{ts,tsx}'],
         plugins: { jsdoc },
         rules: {
-            'jsdoc/require-jsdoc': [
-                'warn',
-                {
-                    require: {
-                        FunctionDeclaration: false,
-                        MethodDefinition: false,
-                        ClassDeclaration: false,
-                    },
-                    contexts: exportedContracts,
-                },
-            ],
-            'jsdoc/require-description': ['warn', { contexts: exportedContracts }],
-            'jsdoc/require-param': ['warn', { contexts: exportedContracts, checkDestructured: false }],
-            'jsdoc/require-param-description': 'warn',
-            'jsdoc/require-returns': ['warn', { contexts: exportedContracts }],
-            'jsdoc/require-returns-description': 'warn',
-            'jsdoc/no-types': 'warn',
-            'jsdoc/check-types': 'warn',
-            'jsdoc/no-undefined-types': 'warn',
+            'jsdoc/require-jsdoc': 'off',
+            'jsdoc/require-description': 'off',
+            'jsdoc/require-param': 'off',
+            'jsdoc/require-param-description': 'off',
+            'jsdoc/require-returns': 'off',
+            'jsdoc/require-returns-description': 'off',
+            'jsdoc/no-types': 'off',
+            'jsdoc/check-types': 'off',
+            'jsdoc/no-undefined-types': 'off',
         },
     },
     // 8. License header enforcement - src, scripts, and e2e (isolated block)
-    // Temporary: rule is warn; target is error; see #53.
+    // Disabled until #53 migrates existing files: as a fixable rule, lint-staged's
+    // `eslint --fix` would otherwise replace leading documentation comments with headers.
     {
         files: ['{src,scripts,e2e}/**/*.{js,mjs,ts,tsx}'],
         plugins: { headers },
         rules: {
-            'headers/header-format': [
-                'warn',
-                {
-                    source: 'file',
-                    path: 'LICENSE_HEADER.template',
-                    patterns: {
-                        year: {
-                            pattern: String.raw`20\d{2}(?:-20\d{2})?`,
-                            defaultValue: new Date().getFullYear().toString(),
-                        },
-                    },
-                },
-            ],
+            'headers/header-format': 'off',
         },
     },
 ];

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BeforeInstallPromptEvent } from './install';
 import {
     installModeFor,
+    isBeforeInstallPromptEvent,
     isIosDevice,
     isStandaloneMode,
     markInstallDismissed,
@@ -39,6 +40,24 @@ describe('install helpers', () => {
         expect(installModeFor({ ...BASE_ENVIRONMENT, userAgent: 'Mozilla/5.0 (iPhone)' })).toBe('ios');
         expect(installModeFor({ ...BASE_ENVIRONMENT, hasPrompt: true, dismissed: true })).toBeNull();
         expect(installModeFor({ ...BASE_ENVIRONMENT, hasPrompt: true, standalone: true })).toBeNull();
+    });
+
+    it('recognises beforeinstallprompt events and rejects other events', () => {
+        const promptEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+            prompt: () => Promise.resolve(),
+            userChoice: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
+        });
+        expect(isBeforeInstallPromptEvent(promptEvent)).toBe(true);
+
+        expect(isBeforeInstallPromptEvent(new Event('beforeinstallprompt'))).toBe(false);
+        expect(
+            isBeforeInstallPromptEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: 'not-a-function' }))
+        ).toBe(false);
+        expect(
+            isBeforeInstallPromptEvent(
+                Object.assign(new Event('beforeinstallprompt'), { prompt: () => Promise.resolve() })
+            )
+        ).toBe(false);
     });
 
     it('reads display-mode standalone and navigator.standalone', () => {
