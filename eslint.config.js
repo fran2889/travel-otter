@@ -100,7 +100,7 @@ const typescriptRules = {
 };
 
 export default [
-    globalIgnores(['dist/**', 'coverage/**', 'test-results/**', 'playwright-report/**', 'node_modules/**']),
+    globalIgnores(['dist/**', 'coverage/**', 'test-results/**', 'playwright-report/**']),
     {
         linterOptions: {
             reportUnusedDisableDirectives: 'error',
