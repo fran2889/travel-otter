@@ -15,6 +15,7 @@ export default defineConfig({
         include: ['src/**/*.test.ts'],
         environment: 'node',
         coverage: {
+            // Temporary thresholds; target is 90/90/90 over all of src; see #54.
             thresholds: { branches: 70, statements: 80, functions: 85 },
             include: ['src/lib/**/*.ts'],
         },

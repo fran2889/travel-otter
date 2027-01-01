@@ -8,7 +8,7 @@ import { CategoryBadge, CostBadge, FavouriteButton, PlaceTimingMeta, PlanActions
 interface PlaceCardProps {
     place: Place;
     isFavourite: boolean;
-    scheduleEntry?: ScheduleEntry;
+    scheduleEntry?: ScheduleEntry | null | undefined;
     tripDates: TripDates | null;
     hotel: Hotel | null;
     currency: Currency;

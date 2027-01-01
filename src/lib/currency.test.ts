@@ -162,6 +162,24 @@ describe('fetchLatestExchangeRate', () => {
         expect(await fetchLatestExchangeRate(fetchImpl as never)).toBeNull();
     });
 
+    it('accepts the legacy Frankfurter rates.PLN shape', async () => {
+        const fetchImpl = mockFetch(url =>
+            url.includes('frankfurter')
+                ? { date: '2026-12-18', base: 'EUR', rates: { PLN: 4.4565 } }
+                : new Error('offline')
+        );
+        const rate = await fetchLatestExchangeRate(fetchImpl as never);
+        expect(rate?.plnPerEur).toBe(4.4565);
+        expect(rate?.source).toBe('European Central Bank via Frankfurter');
+    });
+
+    it('ignores malformed payloads from both sources', async () => {
+        const fetchImpl = mockFetch(url =>
+            url.includes('frankfurter') ? { date: '2026-12-18', quote: 'USD', rate: 4.4565 } : { table: 'A', rates: [] }
+        );
+        expect(await fetchLatestExchangeRate(fetchImpl as never)).toBeNull();
+    });
+
     it('rejects implausible rates from a source', async () => {
         const fetchImpl = mockFetch(url =>
             url.includes('frankfurter') ? frankfurterPayload : { rates: [{ effectiveDate: '2026-12-18', mid: 0 }] }

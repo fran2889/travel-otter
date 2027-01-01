@@ -132,6 +132,31 @@ export function ExplorePage({
         navigate('plan');
     };
 
+    function renderHeroAction() {
+        if (!hasTripDates) {
+            return (
+                <button type="button" className="btn btn--primary btn--lg" onClick={onOpenTripDatesDialog}>
+                    <CalendarRange size={18} aria-hidden="true" />
+                    Set your trip dates
+                </button>
+            );
+        }
+        if (!hasHotel) {
+            return (
+                <button type="button" className="btn btn--primary btn--lg" onClick={onOpenHotelDialog}>
+                    <BedDouble size={18} aria-hidden="true" />
+                    Pin your hotel
+                </button>
+            );
+        }
+        return (
+            <a className="btn btn--primary btn--lg" href={`#/${city.id}/plan`} onClick={goToPlan}>
+                <CalendarRange size={18} aria-hidden="true" />
+                Open my plan
+            </a>
+        );
+    }
+
     return (
         <div className="page explore-page">
             <section className="hero" aria-labelledby="hero-heading">
@@ -162,22 +187,7 @@ export function ExplorePage({
                         </button>
                     </form>
                     <div className="hero__actions">
-                        {!hasTripDates ? (
-                            <button type="button" className="btn btn--primary btn--lg" onClick={onOpenTripDatesDialog}>
-                                <CalendarRange size={18} aria-hidden="true" />
-                                Set your trip dates
-                            </button>
-                        ) : !hasHotel ? (
-                            <button type="button" className="btn btn--primary btn--lg" onClick={onOpenHotelDialog}>
-                                <BedDouble size={18} aria-hidden="true" />
-                                Pin your hotel
-                            </button>
-                        ) : (
-                            <a className="btn btn--primary btn--lg" href={`#/${city.id}/plan`} onClick={goToPlan}>
-                                <CalendarRange size={18} aria-hidden="true" />
-                                Open my plan
-                            </a>
-                        )}
+                        {renderHeroAction()}
                         <button type="button" className="btn btn--secondary btn--lg" onClick={() => navigate('trip')}>
                             <Luggage size={18} aria-hidden="true" />
                             Trip details

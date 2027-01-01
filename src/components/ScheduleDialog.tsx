@@ -113,6 +113,9 @@ export function ScheduleDialog({
 
     const selectedDate = getDayDate(tripDates, day);
     const selectedAdvice = getPlaceDateStatus(place, selectedDate);
+    let submitLabel = 'Add to plan';
+    if (existingEntry) submitLabel = 'Save changes';
+    if (conflicts.length > 0) submitLabel = 'Save anyway';
     const selectedOutOfRange = Boolean(tripDates && selectedDate === null);
     const selectedDayEntries = entriesForDay(allEntries, day).filter(
         entry => entry.id !== existingEntry?.id && Boolean(placesById[entry.placeId])
@@ -183,6 +186,13 @@ export function ScheduleDialog({
                             const outsideTrip = Boolean(tripDates && optionDate === null);
                             const optionAdvice = getPlaceDateStatus(place, optionDate);
                             const adviceLabel = dayAdviceLabel(optionAdvice.status);
+                            const stopCount = pluralize(count, 'stop', 'stops');
+                            let optionDetail = `${city.getDayMeta(option).title} · ${stopCount}`;
+                            if (optionDate) {
+                                optionDetail = `Day ${option} · ${stopCount}`;
+                            } else if (outsideTrip) {
+                                optionDetail = `Outside trip dates · ${stopCount}`;
+                            }
                             return (
                                 <label key={option} className="segmented__option">
                                     <input
@@ -194,13 +204,7 @@ export function ScheduleDialog({
                                     />
                                     <span className="segmented__box">
                                         <strong>{optionDate ? formatDayDate(optionDate) : `Day ${option}`}</strong>
-                                        <small>
-                                            {optionDate
-                                                ? `Day ${option} · ${pluralize(count, 'stop', 'stops')}`
-                                                : outsideTrip
-                                                  ? `Outside trip dates · ${pluralize(count, 'stop', 'stops')}`
-                                                  : `${city.getDayMeta(option).title} · ${pluralize(count, 'stop', 'stops')}`}
-                                        </small>
+                                        <small>{optionDetail}</small>
                                         {adviceLabel ? (
                                             <small
                                                 className={`segmented__advice segmented__advice--${optionAdvice.status}`}
@@ -367,7 +371,7 @@ export function ScheduleDialog({
                         </button>
                         <button type="submit" className="btn btn--primary" disabled={!valid}>
                             <CalendarCheck size={16} aria-hidden="true" />
-                            {conflicts.length > 0 ? 'Save anyway' : existingEntry ? 'Save changes' : 'Add to plan'}
+                            {submitLabel}
                         </button>
                     </div>
                 </div>

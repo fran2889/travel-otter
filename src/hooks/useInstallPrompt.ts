@@ -4,6 +4,7 @@ import {
     type BeforeInstallPromptEvent,
     type InstallMode,
     installModeFor,
+    isBeforeInstallPromptEvent,
     isStandaloneMode,
     markInstallDismissed,
     promptForInstall,
@@ -25,7 +26,7 @@ export function useInstallPrompt(): InstallPromptState {
     useEffect(() => {
         const handleBeforeInstallPrompt = (event: Event) => {
             event.preventDefault();
-            setDeferredPrompt(event as BeforeInstallPromptEvent);
+            if (isBeforeInstallPromptEvent(event)) setDeferredPrompt(event);
         };
         const handleInstalled = () => {
             setStandalone(true);

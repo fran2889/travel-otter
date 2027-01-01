@@ -80,6 +80,32 @@ describe('searchCity', () => {
         expect(requestedUrl).toContain('q=Hotel+Bristol');
     });
 
+    it('skips malformed results without failing the lookup', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () =>
+                jsonResponse([
+                    null,
+                    'nope',
+                    { lat: 52.2, lon: '21.0', display_name: 'Numeric coordinates' },
+                    { lat: '52.2419', lon: '21.0155', display_name: 'Valid result' },
+                ])
+            )
+        );
+
+        await expect(searchCity('Hotel Bristol', BOUNDS)).resolves.toEqual([
+            { name: 'Valid result', address: 'Valid result', lat: 52.2419, lng: 21.0155 },
+        ]);
+    });
+
+    it('returns nothing when the response is not a list', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => jsonResponse({ error: 'unexpected' }))
+        );
+        await expect(searchCity('Hotel Bristol', BOUNDS)).resolves.toEqual([]);
+    });
+
     it('throws when the service responds with an error', async () => {
         vi.stubGlobal(
             'fetch',
@@ -120,5 +146,18 @@ describe('reverseGeocode', () => {
         expect(fallback.name).toBe('Dropped pin');
         expect(fallback.address).toBe('52.25000, 21.01000');
         expect(fallback.lat).toBe(52.25);
+    });
+
+    it('falls back to a dropped pin when the response is not an object', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => jsonResponse(null))
+        );
+        await expect(reverseGeocode(52.25, 21.01)).resolves.toEqual({
+            name: 'Dropped pin',
+            address: '52.25000, 21.01000',
+            lat: 52.25,
+            lng: 21.01,
+        });
     });
 });

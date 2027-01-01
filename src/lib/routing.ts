@@ -7,8 +7,6 @@ export interface AppRoute {
     tab: TabId;
 }
 
-export { isTabId };
-
 /** Parse `#/<cityId>/<tab>`; unknown city falls back to the default city and tab to explore. */
 export function parseRoute(hash: string): AppRoute {
     const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);

@@ -1,7 +1,11 @@
 const MODAL_ID_KEY = '__otterModalId';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
 function stateRecord(state: unknown): Record<string, unknown> {
-    return state !== null && typeof state === 'object' ? (state as Record<string, unknown>) : {};
+    return isRecord(state) ? state : {};
 }
 
 /** Read the dialog history entry id from a `history.state` value, if present. */

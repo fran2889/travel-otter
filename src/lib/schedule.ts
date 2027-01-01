@@ -6,6 +6,10 @@ export const DEFAULT_START_TIME = '09:00';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
 export function isValidTime(value: string): boolean {
     return TIME_PATTERN.test(value);
 }
@@ -75,7 +79,7 @@ export function entriesForDay(entries: ScheduleEntry[], day: DayId): ScheduleEnt
 }
 
 export interface ScheduleCandidate {
-    id?: string;
+    id?: string | undefined;
     placeId: string;
     day: DayId;
     time: string;
@@ -129,7 +133,7 @@ export interface SuggestedSlot {
 export interface SuggestedSlotOptions {
     placesById: Record<string, Place>;
     fallbackDays?: number;
-    ignoreId?: string;
+    ignoreId?: string | undefined;
 }
 
 export function countEntriesByDay(entries: ScheduleEntry[]): Record<number, number> {
@@ -255,28 +259,22 @@ export function sanitizeSchedule(value: unknown, placesById: Record<string, Plac
     const cleaned: ScheduleEntry[] = [];
 
     for (const item of value) {
-        if (typeof item !== 'object' || item === null) continue;
-        const candidate = item as Partial<ScheduleEntry>;
-        if (typeof candidate.id !== 'string' || typeof candidate.placeId !== 'string') continue;
-        if (
-            typeof candidate.day !== 'number' ||
-            !Number.isInteger(candidate.day) ||
-            candidate.day < 1 ||
-            candidate.day > MAX_TRIP_DAYS
-        ) {
+        if (!isRecord(item)) continue;
+        if (typeof item.id !== 'string' || typeof item.placeId !== 'string') continue;
+        if (typeof item.day !== 'number' || !Number.isInteger(item.day) || item.day < 1 || item.day > MAX_TRIP_DAYS) {
             continue;
         }
-        if (typeof candidate.time !== 'string' || !isValidTime(candidate.time)) continue;
-        if (!placesById[candidate.placeId]) continue;
-        if (seenIds.has(candidate.id) || seenPlaces.has(candidate.placeId)) continue;
+        if (typeof item.time !== 'string' || !isValidTime(item.time)) continue;
+        if (!placesById[item.placeId]) continue;
+        if (seenIds.has(item.id) || seenPlaces.has(item.placeId)) continue;
 
-        seenIds.add(candidate.id);
-        seenPlaces.add(candidate.placeId);
+        seenIds.add(item.id);
+        seenPlaces.add(item.placeId);
         cleaned.push({
-            id: candidate.id,
-            placeId: candidate.placeId,
-            day: candidate.day,
-            time: candidate.time,
+            id: item.id,
+            placeId: item.placeId,
+            day: item.day,
+            time: item.time,
         });
     }
 

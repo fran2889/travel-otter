@@ -95,7 +95,7 @@ export function PlaceFilterBar({
                 const Icon = meta.icon;
                 const count = places.filter(place => place.category === meta.id).length;
                 const active = filters.category === meta.id;
-                const style = { '--chip-color': meta.color } as CSSProperties;
+                const style: CSSProperties & { '--chip-color': string } = { '--chip-color': meta.color };
                 return (
                     <button
                         key={meta.id}

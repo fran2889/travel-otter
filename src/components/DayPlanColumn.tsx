@@ -113,18 +113,16 @@ export function DayPlanColumn({
         </ul>
     );
 
+    const extraDayStyle: CSSProperties & { '--day-accent': string; '--day-soft': string } = {
+        '--day-accent': 'var(--amber-ink)',
+        '--day-soft': 'var(--amber-soft)',
+    };
+
     return (
         <section
             className={`day-plan day-plan--${day}`}
             aria-labelledby={`day-${day}-heading`}
-            style={
-                isExtraDay
-                    ? ({
-                          '--day-accent': 'var(--amber-ink)',
-                          '--day-soft': 'var(--amber-soft)',
-                      } as CSSProperties)
-                    : undefined
-            }
+            style={isExtraDay ? extraDayStyle : undefined}
         >
             {compactHead ? (
                 <header className="day-plan__head day-plan__head--compact">

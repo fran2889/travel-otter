@@ -29,6 +29,14 @@ interface NominatimPlace {
     address?: Record<string, string>;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function isNominatimPlace(value: unknown): value is NominatimPlace {
+    return isRecord(value) && typeof value.lat === 'string' && typeof value.lon === 'string';
+}
+
 function parseCoordinate(value: string): number | null {
     const parsed = Number.parseFloat(value);
     return Number.isFinite(parsed) ? parsed : null;
@@ -78,7 +86,7 @@ export async function searchCity(query: string, bounds: CityBounds, signal?: Abo
     });
 
     const response = await fetch(`${NOMINATIM_BASE}/search?${params.toString()}`, {
-        signal,
+        signal: signal ?? null,
         headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
@@ -88,7 +96,8 @@ export async function searchCity(query: string, bounds: CityBounds, signal?: Abo
     const data = (await response.json()) as unknown;
     if (!Array.isArray(data)) return [];
     return data
-        .map(item => toResult(item as NominatimPlace, 'Hotel'))
+        .filter(isNominatimPlace)
+        .map(item => toResult(item, 'Hotel'))
         .filter((item): item is GeocodeResult => item !== null);
 }
 
@@ -105,13 +114,13 @@ export async function reverseGeocode(lat: number, lng: number, signal?: AbortSig
     });
 
     const response = await fetch(`${NOMINATIM_BASE}/reverse?${params.toString()}`, {
-        signal,
+        signal: signal ?? null,
         headers: { Accept: 'application/json' },
     });
     if (!response.ok) {
         throw new Error(`Reverse lookup failed (${response.status})`);
     }
-    const item = (await response.json()) as NominatimPlace;
-    const result = toResult(item, 'Dropped pin');
+    const data: unknown = await response.json();
+    const result = isNominatimPlace(data) ? toResult(data, 'Dropped pin') : null;
     return result ?? hotelFromCoordinates(lat, lng);
 }

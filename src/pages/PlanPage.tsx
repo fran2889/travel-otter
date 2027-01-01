@@ -25,8 +25,8 @@ import { useMemo } from 'react';
 import { useCity } from '../cities/CityContext';
 import { DayPlanColumn } from '../components/DayPlanColumn';
 import { convertMoneyText, formatCostRange, formatExchangeRateDescription } from '../lib/currency';
-import { formatTripDateRange, formatTripLength, getDayDate, getDayIds } from '../lib/dates';
-import { formatFlightDate, getFlightPlanDate, sortFlights } from '../lib/flights';
+import { formatFlightDate, formatTripDateRange, formatTripLength, getDayDate, getDayIds } from '../lib/dates';
+import { getFlightPlanDate, sortFlights } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
 import { summarizeDay, summarizePlan } from '../lib/itinerary';
 import { findOverlappingEntryIds, matchedRecommendedDays, recommendedDayIds, sortSchedule } from '../lib/schedule';
@@ -141,6 +141,47 @@ export function PlanPage({
         return parts.join(' · ');
     }, [dayIds, summary, outOfRangeEntries.length]);
 
+    function renderPlanAction() {
+        if (!hasPlan) return null;
+        if (matchedDays === recommendedDays.length && matchedDays > 0) {
+            return (
+                <p className="plan-curated-note">
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    Using the recommended {recommendedDays.length === 1 ? 'Day 1' : `${city.defaultDayCount}-day`} plan
+                </p>
+            );
+        }
+        if (matchedDays > 0 && nextRecommendedDay !== undefined) {
+            return (
+                <>
+                    <p className="plan-curated-note">
+                        <CheckCircle2 size={16} aria-hidden="true" />
+                        Recommended Day {matchedDays} added
+                    </p>
+                    <button
+                        type="button"
+                        className="btn btn--secondary"
+                        onClick={() => onApplyRecommendedDays(nextRecommendedDay)}
+                    >
+                        <Plus size={16} aria-hidden="true" />
+                        Add Day {nextRecommendedDay}
+                    </button>
+                </>
+            );
+        }
+        return (
+            <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={onResetPlan}
+                title={`Restore the ${city.defaultSchedule.length}-stop recommended plan`}
+            >
+                <RotateCcw size={16} aria-hidden="true" />
+                Restore recommended plan
+            </button>
+        );
+    }
+
     return (
         <div className="page plan-page">
             <header className="page-head plan-head">
@@ -157,40 +198,7 @@ export function PlanPage({
                         device, even offline.
                     </p>
                 </div>
-                <div className="plan-head__actions">
-                    {!hasPlan ? null : matchedDays === recommendedDays.length && matchedDays > 0 ? (
-                        <p className="plan-curated-note">
-                            <CheckCircle2 size={16} aria-hidden="true" />
-                            Using the recommended{' '}
-                            {recommendedDays.length === 1 ? 'Day 1' : `${city.defaultDayCount}-day`} plan
-                        </p>
-                    ) : matchedDays > 0 && nextRecommendedDay !== undefined ? (
-                        <>
-                            <p className="plan-curated-note">
-                                <CheckCircle2 size={16} aria-hidden="true" />
-                                Recommended Day {matchedDays} added
-                            </p>
-                            <button
-                                type="button"
-                                className="btn btn--secondary"
-                                onClick={() => onApplyRecommendedDays(nextRecommendedDay)}
-                            >
-                                <Plus size={16} aria-hidden="true" />
-                                Add Day {nextRecommendedDay}
-                            </button>
-                        </>
-                    ) : (
-                        <button
-                            type="button"
-                            className="btn btn--secondary"
-                            onClick={onResetPlan}
-                            title={`Restore the ${city.defaultSchedule.length}-stop recommended plan`}
-                        >
-                            <RotateCcw size={16} aria-hidden="true" />
-                            Restore recommended plan
-                        </button>
-                    )}
-                </div>
+                <div className="plan-head__actions">{renderPlanAction()}</div>
             </header>
 
             <section className="plan-overview" aria-label="Plan summary">

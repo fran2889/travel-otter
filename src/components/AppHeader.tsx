@@ -54,7 +54,8 @@ export function AppHeader({
     useEffect(() => {
         if (!rateOpen) return undefined;
         const handlePointerDown = (event: PointerEvent) => {
-            if (!rateContextRef.current?.contains(event.target as Node)) setRateOpen(false);
+            const target = event.target;
+            if (!(target instanceof Node) || !rateContextRef.current?.contains(target)) setRateOpen(false);
         };
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;

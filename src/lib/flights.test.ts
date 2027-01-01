@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { warsaw } from '../cities/warsaw';
 import type { Flight } from '../types';
+import { formatFlightDate } from './dates';
 import {
     defaultFlightDate,
     flightDateTripNote,
-    formatFlightDate,
     formatFlightRoute,
     formatFlightTimes,
     getAirport,

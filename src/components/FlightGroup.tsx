@@ -1,14 +1,8 @@
 import { CalendarDays, Clock, Info, Pencil, PlaneLanding, PlaneTakeoff, Plus, StickyNote, X } from 'lucide-react';
 
 import { useCity } from '../cities/CityContext';
-import {
-    DIRECTION_LABELS,
-    formatFlightDate,
-    formatFlightRoute,
-    formatFlightTimes,
-    getAirport,
-    sortFlights,
-} from '../lib/flights';
+import { formatFlightDate } from '../lib/dates';
+import { DIRECTION_LABELS, formatFlightRoute, formatFlightTimes, getAirport, sortFlights } from '../lib/flights';
 import { pluralize } from '../lib/format';
 import type { Flight, FlightDirection } from '../types';
 
@@ -27,6 +21,12 @@ export function FlightGroup({ direction, flights, onAdd, onEdit, onRemove }: Fli
     const label = DIRECTION_LABELS[direction];
     const heading = isIncoming ? `Flights to ${city.name}` : `Flights from ${city.name}`;
     const sorted = sortFlights(flights.filter(flight => flight.direction === direction));
+    let statusLabel = 'Your flight home';
+    if (sorted.length > 0) {
+        statusLabel = `${pluralize(sorted.length, 'flight', 'flights')} saved`;
+    } else if (isIncoming) {
+        statusLabel = `Your arrival in ${city.name}`;
+    }
 
     return (
         <section
@@ -42,13 +42,7 @@ export function FlightGroup({ direction, flights, onAdd, onEdit, onRemove }: Fli
                         <h3 id={`flight-group-${direction}-heading`}>
                             {label} <span>· {heading}</span>
                         </h3>
-                        <p>
-                            {sorted.length > 0
-                                ? `${pluralize(sorted.length, 'flight', 'flights')} saved`
-                                : isIncoming
-                                  ? `Your arrival in ${city.name}`
-                                  : 'Your flight home'}
-                        </p>
+                        <p>{statusLabel}</p>
                     </div>
                 </div>
                 <button type="button" className="btn btn--secondary btn--sm" onClick={() => onAdd(direction)}>

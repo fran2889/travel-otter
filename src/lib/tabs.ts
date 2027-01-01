@@ -20,7 +20,7 @@ export interface TabMeta extends TabDefinition {
     id: TabId;
 }
 
-export const TAB_IDS = Object.keys(TAB_DEFINITIONS) as TabId[];
+export const TAB_IDS = Object.keys(TAB_DEFINITIONS).filter((key): key is TabId => Object.hasOwn(TAB_DEFINITIONS, key));
 
 export const TAB_META: readonly TabMeta[] = TAB_IDS.map(id => ({ id, ...TAB_DEFINITIONS[id] }));
 

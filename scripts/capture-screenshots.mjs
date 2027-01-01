@@ -26,7 +26,7 @@ async function capture(name, viewport, fullPage = false) {
         await toastClose
             .first()
             .click()
-            .catch(() => {});
+            .catch(() => undefined);
     }
     await page.waitForTimeout(3500);
     await page.screenshot({ path: new URL(name, OUT_DIR).pathname, fullPage });

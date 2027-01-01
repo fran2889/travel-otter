@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CITY_ID } from '../cities/registry';
-import { formatRoute, isTabId, parseRoute } from './routing';
+import { formatRoute, parseRoute } from './routing';
+import { isTabId } from './tabs';
 
 describe('app route parsing', () => {
     it('parses city and tab from the hash', () => {

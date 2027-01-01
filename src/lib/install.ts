@@ -15,6 +15,10 @@ export interface InstallEnvironment {
     hasPrompt: boolean;
 }
 
+export function isBeforeInstallPromptEvent(event: Event): event is BeforeInstallPromptEvent {
+    return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event;
+}
+
 export function isIosDevice(userAgent: string, maxTouchPoints = 0): boolean {
     if (/iphone|ipad|ipod/i.test(userAgent)) return true;
     return /macintosh/i.test(userAgent) && maxTouchPoints > 1;

@@ -34,7 +34,8 @@ export function useListboxNavigation<T>({
 
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 const key = event.key;
-                const available = resolveArrowItems ? resolveArrowItems() : items.length > 0 ? items : null;
+                const fallbackItems = items.length > 0 ? items : null;
+                const available = resolveArrowItems ? resolveArrowItems() : fallbackItems;
                 if (!available || available.length === 0) return;
                 event.preventDefault();
                 if (!isOpen || items.length === 0) {

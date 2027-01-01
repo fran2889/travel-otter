@@ -88,9 +88,10 @@ export const CATEGORY_LIST: CategoryMeta[] = CATEGORY_ORDER.map(id => CATEGORY_M
 
 /** CSS custom properties that theme a place surface with its category colours. */
 export function categoryStyle(meta: CategoryMeta): CSSProperties {
-    return {
+    const style: CSSProperties & { '--cat-color': string; '--cat-soft': string; '--cat-ink': string } = {
         '--cat-color': meta.color,
         '--cat-soft': meta.soft,
         '--cat-ink': meta.ink,
-    } as CSSProperties;
+    };
+    return style;
 }
