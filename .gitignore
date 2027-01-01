@@ -1,10 +1,37 @@
-node_modules
-dist
-dist-ssr
-*.local
+# Editors
+.idea/
+.vscode/
+
+# Tooling
+/.worktrees/
+/.agents/
+/skills-lock.json
+
+# macOS metadata
 .DS_Store
-.vite
-coverage
-playwright-report
-test-results
+.AppleDouble
+.LSOverride
+._*
+
+# Windows metadata
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node.js / TypeScript
+node_modules/
+/dist/
+/coverage/
+/playwright-report/
+/test-results/
 *.tsbuildinfo
+.eslintcache
+npm-debug.log*

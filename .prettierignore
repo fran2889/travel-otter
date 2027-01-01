@@ -1,6 +1,2 @@
-dist/
-coverage/
-test-results/
-playwright-report/
+CHANGELOG.md
 src/data/airports.ts
-/CHANGELOG.md
