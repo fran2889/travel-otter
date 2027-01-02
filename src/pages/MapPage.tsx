@@ -4,13 +4,14 @@
  */
 
 import { ArrowLeft, BedDouble, CalendarCheck, Heart, Info, MapPin, Navigation } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
 import { MapView } from '../components/MapView';
 import { PlaceFilterBar } from '../components/PlaceFilterBar';
 import { CategoryBadge, CostBadge, FavouriteButton, PlanActions } from '../components/PlacePrimitives';
 import { usePlaceFilters } from '../hooks/usePlaceFilters';
+import type { CategoryMeta } from '../lib/categories';
 import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayReference } from '../lib/dates';
@@ -42,6 +43,297 @@ interface MapPageProps {
     onPickCoordinate: (lat: number, lng: number) => void;
     onConfirmPick: () => void;
     onChooseAnotherSpot: () => void;
+}
+
+function HotelMapNote({
+    hotel,
+    onOpenTrip,
+    onOpenHotelDialog,
+}: {
+    hotel: Hotel | null;
+    onOpenTrip: () => void;
+    onOpenHotelDialog: () => void;
+}) {
+    if (!hotel) {
+        return (
+            <div className="map-hotel-note map-hotel-note--empty">
+                <span className="map-hotel-note__icon" aria-hidden="true">
+                    <BedDouble size={17} />
+                </span>
+                <div className="map-hotel-note__text">
+                    <span className="eyebrow">Your base</span>
+                    <strong>No hotel pinned yet</strong>
+                </div>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenHotelDialog}>
+                    Pin your hotel
+                </button>
+            </div>
+        );
+    }
+    return (
+        <div className="map-hotel-note">
+            <span className="map-hotel-note__icon" aria-hidden="true">
+                <BedDouble size={17} />
+            </span>
+            <div className="map-hotel-note__text">
+                <span className="eyebrow">Your hotel</span>
+                <strong>{hotel.name}</strong>
+            </div>
+            <button type="button" className="text-link" onClick={onOpenTrip}>
+                Trip
+            </button>
+        </div>
+    );
+}
+
+interface SelectedPlacePanelProps {
+    place: Place;
+    meta: CategoryMeta;
+    tripDates: TripDates | null;
+    hotel: Hotel | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    favouriteSet: Set<string>;
+    scheduleByPlace: Map<string, ScheduleEntry>;
+    panelRef: RefObject<HTMLElement | null>;
+    onToggleFavourite: (placeId: string) => void;
+    onQuickAdd: (placeId: string) => void;
+    onSchedule: (placeId: string) => void;
+    onOpenDetails: (placeId: string) => void;
+    onBack: () => void;
+}
+
+function SelectedPlacePanel({
+    place,
+    meta,
+    tripDates,
+    hotel,
+    currency,
+    exchangeRate,
+    favouriteSet,
+    scheduleByPlace,
+    panelRef,
+    onToggleFavourite,
+    onQuickAdd,
+    onSchedule,
+    onOpenDetails,
+    onBack,
+}: SelectedPlacePanelProps) {
+    const entry = scheduleByPlace.get(place.id);
+    const fromHotel = distanceFromHotel(hotel, place);
+    const style = categoryStyle(meta);
+    return (
+        <article className="map-selected" style={style} ref={panelRef}>
+            <div className="map-selected__top">
+                <div className="map-selected__badges">
+                    <CategoryBadge meta={meta} />
+                    <CostBadge place={place} currency={currency} exchangeRate={exchangeRate} />
+                </div>
+                <FavouriteButton
+                    place={place}
+                    isFavourite={favouriteSet.has(place.id)}
+                    onToggle={onToggleFavourite}
+                    size={18}
+                />
+            </div>
+
+            <h2 className="map-selected__title">{place.name}</h2>
+            <p className="map-selected__meta">
+                {place.area} · {place.eventDate ?? formatDuration(place.durationMin)} ·{' '}
+                {convertMoneyText(place.costLabel, currency, exchangeRate)}
+            </p>
+            <p className="map-selected__summary">{place.summary}</p>
+
+            {fromHotel ? (
+                <p className="map-selected__note">
+                    <Navigation size={14} aria-hidden="true" />
+                    {formatHotelDistance(fromHotel, {
+                        fromLabel: 'your hotel',
+                        includeWalkDistance: true,
+                    })}
+                </p>
+            ) : null}
+
+            {entry ? (
+                <p className="map-selected__planned">
+                    <CalendarCheck size={15} aria-hidden="true" />
+                    Planned for {formatDayReference(entry.day, tripDates)} at {entry.time}
+                </p>
+            ) : null}
+
+            <div className="map-selected__actions">
+                <PlanActions
+                    variant="map"
+                    place={place}
+                    scheduleEntry={entry}
+                    tripDates={tripDates}
+                    onQuickAdd={onQuickAdd}
+                    onSchedule={onSchedule}
+                />
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => onOpenDetails(place.id)}>
+                    <Info size={15} aria-hidden="true" />
+                    Full details
+                </button>
+            </div>
+
+            <button type="button" className="text-link map-selected__back" onClick={onBack}>
+                <ArrowLeft size={14} aria-hidden="true" />
+                Back to all places
+            </button>
+        </article>
+    );
+}
+
+interface MapListCardProps {
+    visiblePlaces: Place[];
+    scheduleByPlace: Map<string, ScheduleEntry>;
+    favouriteSet: Set<string>;
+    tripDates: TripDates | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    onSelect: (placeId: string) => void;
+    onClearFilters: () => void;
+}
+
+function MapListCard({
+    visiblePlaces,
+    scheduleByPlace,
+    favouriteSet,
+    tripDates,
+    currency,
+    exchangeRate,
+    onSelect,
+    onClearFilters,
+}: MapListCardProps) {
+    return (
+        <section className="map-list-card" aria-labelledby="map-list-heading">
+            <div className="map-list-card__head">
+                <div>
+                    <p className="eyebrow">On the map</p>
+                    <h2 id="map-list-heading">Places to explore</h2>
+                </div>
+                <span className="map-list-card__count">{pluralize(visiblePlaces.length, 'place', 'places')}</span>
+            </div>
+
+            {visiblePlaces.length > 0 ? (
+                <ul className="map-list">
+                    {visiblePlaces.map(place => {
+                        const meta = CATEGORY_META[place.category];
+                        const Icon = meta.icon;
+                        const entry = scheduleByPlace.get(place.id);
+                        const favourite = favouriteSet.has(place.id);
+                        return (
+                            <li key={place.id}>
+                                <button type="button" className="map-list-item" onClick={() => onSelect(place.id)}>
+                                    <span
+                                        className="map-list-item__icon"
+                                        style={{ background: meta.soft, color: meta.ink }}
+                                        aria-hidden="true"
+                                    >
+                                        <Icon size={16} />
+                                    </span>
+                                    <span className="map-list-item__text">
+                                        <strong>{place.name}</strong>
+                                        <small>
+                                            {place.area} · {place.eventDate ? `${place.eventDate} · ` : ''}
+                                            {convertMoneyText(place.costLabel, currency, exchangeRate)}
+                                            {entry
+                                                ? ` · ${formatDayReference(entry.day, tripDates)}, ${entry.time}`
+                                                : ''}
+                                        </small>
+                                    </span>
+                                    {favourite ? (
+                                        <Heart
+                                            size={15}
+                                            className="map-list-item__heart"
+                                            fill="currentColor"
+                                            aria-label="Favourite"
+                                        />
+                                    ) : null}
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            ) : (
+                <div className="map-list-empty">
+                    <p>No places match these filters.</p>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={onClearFilters}>
+                        Clear map filters
+                    </button>
+                </div>
+            )}
+        </section>
+    );
+}
+
+interface MapSidePanelProps {
+    selectedPlace: Place | null;
+    tripDates: TripDates | null;
+    hotel: Hotel | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    favouriteSet: Set<string>;
+    scheduleByPlace: Map<string, ScheduleEntry>;
+    visiblePlaces: Place[];
+    panelRef: RefObject<HTMLElement | null>;
+    onToggleFavourite: (placeId: string) => void;
+    onQuickAdd: (placeId: string) => void;
+    onSchedule: (placeId: string) => void;
+    onOpenDetails: (placeId: string) => void;
+    onSelect: (placeId: string | null) => void;
+    onClearFilters: () => void;
+}
+
+function MapSidePanel({
+    selectedPlace,
+    tripDates,
+    hotel,
+    currency,
+    exchangeRate,
+    favouriteSet,
+    scheduleByPlace,
+    visiblePlaces,
+    panelRef,
+    onToggleFavourite,
+    onQuickAdd,
+    onSchedule,
+    onOpenDetails,
+    onSelect,
+    onClearFilters,
+}: MapSidePanelProps) {
+    if (selectedPlace) {
+        return (
+            <SelectedPlacePanel
+                place={selectedPlace}
+                meta={CATEGORY_META[selectedPlace.category]}
+                tripDates={tripDates}
+                hotel={hotel}
+                currency={currency}
+                exchangeRate={exchangeRate}
+                favouriteSet={favouriteSet}
+                scheduleByPlace={scheduleByPlace}
+                panelRef={panelRef}
+                onToggleFavourite={onToggleFavourite}
+                onQuickAdd={onQuickAdd}
+                onSchedule={onSchedule}
+                onOpenDetails={onOpenDetails}
+                onBack={() => onSelect(null)}
+            />
+        );
+    }
+    return (
+        <MapListCard
+            visiblePlaces={visiblePlaces}
+            scheduleByPlace={scheduleByPlace}
+            favouriteSet={favouriteSet}
+            tripDates={tripDates}
+            currency={currency}
+            exchangeRate={exchangeRate}
+            onSelect={onSelect}
+            onClearFilters={onClearFilters}
+        />
+    );
 }
 
 export function MapPage({
@@ -109,9 +401,6 @@ export function MapPage({
         () => visiblePlaces.find(place => place.id === selectedId) ?? null,
         [visiblePlaces, selectedId]
     );
-    const selectedEntry = selectedPlace ? scheduleByPlace.get(selectedPlace.id) : undefined;
-    const selectedMeta = selectedPlace ? CATEGORY_META[selectedPlace.category] : null;
-    const selectedFromHotel = selectedPlace ? distanceFromHotel(hotel, selectedPlace) : null;
 
     useEffect(() => {
         if (!selectedId) return;
@@ -123,8 +412,6 @@ export function MapPage({
         if (!offscreen) return;
         panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }, [selectedId]);
-
-    const selectedStyle = selectedMeta ? categoryStyle(selectedMeta) : undefined;
 
     return (
         <div className="page map-page">
@@ -173,174 +460,24 @@ export function MapPage({
                 />
 
                 <aside className="map-side" aria-label="Places on the map">
-                    {hotel ? (
-                        <div className="map-hotel-note">
-                            <span className="map-hotel-note__icon" aria-hidden="true">
-                                <BedDouble size={17} />
-                            </span>
-                            <div className="map-hotel-note__text">
-                                <span className="eyebrow">Your hotel</span>
-                                <strong>{hotel.name}</strong>
-                            </div>
-                            <button type="button" className="text-link" onClick={onOpenTrip}>
-                                Trip
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="map-hotel-note map-hotel-note--empty">
-                            <span className="map-hotel-note__icon" aria-hidden="true">
-                                <BedDouble size={17} />
-                            </span>
-                            <div className="map-hotel-note__text">
-                                <span className="eyebrow">Your base</span>
-                                <strong>No hotel pinned yet</strong>
-                            </div>
-                            <button type="button" className="btn btn--secondary btn--sm" onClick={onOpenHotelDialog}>
-                                Pin your hotel
-                            </button>
-                        </div>
-                    )}
-
-                    {selectedPlace && selectedMeta ? (
-                        <article className="map-selected" style={selectedStyle} ref={selectedPanelRef}>
-                            <div className="map-selected__top">
-                                <div className="map-selected__badges">
-                                    <CategoryBadge meta={selectedMeta} />
-                                    <CostBadge place={selectedPlace} currency={currency} exchangeRate={exchangeRate} />
-                                </div>
-                                <FavouriteButton
-                                    place={selectedPlace}
-                                    isFavourite={favouriteSet.has(selectedPlace.id)}
-                                    onToggle={onToggleFavourite}
-                                    size={18}
-                                />
-                            </div>
-
-                            <h2 className="map-selected__title">{selectedPlace.name}</h2>
-                            <p className="map-selected__meta">
-                                {selectedPlace.area} ·{' '}
-                                {selectedPlace.eventDate ?? formatDuration(selectedPlace.durationMin)} ·{' '}
-                                {convertMoneyText(selectedPlace.costLabel, currency, exchangeRate)}
-                            </p>
-                            <p className="map-selected__summary">{selectedPlace.summary}</p>
-
-                            {selectedFromHotel ? (
-                                <p className="map-selected__note">
-                                    <Navigation size={14} aria-hidden="true" />
-                                    {formatHotelDistance(selectedFromHotel, {
-                                        fromLabel: 'your hotel',
-                                        includeWalkDistance: true,
-                                    })}
-                                </p>
-                            ) : null}
-
-                            {selectedEntry ? (
-                                <p className="map-selected__planned">
-                                    <CalendarCheck size={15} aria-hidden="true" />
-                                    Planned for {formatDayReference(selectedEntry.day, tripDates)} at{' '}
-                                    {selectedEntry.time}
-                                </p>
-                            ) : null}
-
-                            <div className="map-selected__actions">
-                                <PlanActions
-                                    variant="map"
-                                    place={selectedPlace}
-                                    scheduleEntry={selectedEntry}
-                                    tripDates={tripDates}
-                                    onQuickAdd={onQuickAdd}
-                                    onSchedule={onSchedule}
-                                />
-                                <button
-                                    type="button"
-                                    className="btn btn--secondary btn--sm"
-                                    onClick={() => onOpenDetails(selectedPlace.id)}
-                                >
-                                    <Info size={15} aria-hidden="true" />
-                                    Full details
-                                </button>
-                            </div>
-
-                            <button
-                                type="button"
-                                className="text-link map-selected__back"
-                                onClick={() => setSelectedId(null)}
-                            >
-                                <ArrowLeft size={14} aria-hidden="true" />
-                                Back to all places
-                            </button>
-                        </article>
-                    ) : (
-                        <section className="map-list-card" aria-labelledby="map-list-heading">
-                            <div className="map-list-card__head">
-                                <div>
-                                    <p className="eyebrow">On the map</p>
-                                    <h2 id="map-list-heading">Places to explore</h2>
-                                </div>
-                                <span className="map-list-card__count">
-                                    {pluralize(visiblePlaces.length, 'place', 'places')}
-                                </span>
-                            </div>
-
-                            {visiblePlaces.length > 0 ? (
-                                <ul className="map-list">
-                                    {visiblePlaces.map((place: Place) => {
-                                        const meta = CATEGORY_META[place.category];
-                                        const Icon = meta.icon;
-                                        const entry = scheduleByPlace.get(place.id);
-                                        const favourite = favouriteSet.has(place.id);
-                                        return (
-                                            <li key={place.id}>
-                                                <button
-                                                    type="button"
-                                                    className="map-list-item"
-                                                    onClick={() => setSelectedId(place.id)}
-                                                >
-                                                    <span
-                                                        className="map-list-item__icon"
-                                                        style={{ background: meta.soft, color: meta.ink }}
-                                                        aria-hidden="true"
-                                                    >
-                                                        <Icon size={16} />
-                                                    </span>
-                                                    <span className="map-list-item__text">
-                                                        <strong>{place.name}</strong>
-                                                        <small>
-                                                            {place.area} ·{' '}
-                                                            {place.eventDate ? `${place.eventDate} · ` : ''}
-                                                            {convertMoneyText(place.costLabel, currency, exchangeRate)}
-                                                            {entry
-                                                                ? ` · ${formatDayReference(entry.day, tripDates)}, ${entry.time}`
-                                                                : ''}
-                                                        </small>
-                                                    </span>
-                                                    {favourite ? (
-                                                        <Heart
-                                                            size={15}
-                                                            className="map-list-item__heart"
-                                                            fill="currentColor"
-                                                            aria-label="Favourite"
-                                                        />
-                                                    ) : null}
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            ) : (
-                                <div className="map-list-empty">
-                                    <p>No places match these filters.</p>
-                                    <button
-                                        type="button"
-                                        className="btn btn--secondary btn--sm"
-                                        onClick={clearMapFilters}
-                                    >
-                                        Clear map filters
-                                    </button>
-                                </div>
-                            )}
-                        </section>
-                    )}
+                    <HotelMapNote hotel={hotel} onOpenTrip={onOpenTrip} onOpenHotelDialog={onOpenHotelDialog} />
+                    <MapSidePanel
+                        selectedPlace={selectedPlace}
+                        tripDates={tripDates}
+                        hotel={hotel}
+                        currency={currency}
+                        exchangeRate={exchangeRate}
+                        favouriteSet={favouriteSet}
+                        scheduleByPlace={scheduleByPlace}
+                        visiblePlaces={visiblePlaces}
+                        panelRef={selectedPanelRef}
+                        onToggleFavourite={onToggleFavourite}
+                        onQuickAdd={onQuickAdd}
+                        onSchedule={onSchedule}
+                        onOpenDetails={onOpenDetails}
+                        onSelect={setSelectedId}
+                        onClearFilters={clearMapFilters}
+                    />
                 </aside>
             </div>
         </div>

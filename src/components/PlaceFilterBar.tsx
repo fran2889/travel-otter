@@ -25,33 +25,15 @@ interface PlaceFilterBarProps {
     onClearFilters?: () => void;
 }
 
-export function PlaceFilterBar({
-    variant = 'explore',
-    searchId,
-    searchAriaLabel,
-    searchClearLabel,
-    filters,
-    places,
-    filteredCount,
-    favouritesCount,
-    plannedCount = 0,
-    activeFilterCount,
-    patchFilters,
-    onClearFilters,
-}: PlaceFilterBarProps) {
-    const isMap = variant === 'map';
+interface FilterTogglesProps {
+    filters: ExploreFilters;
+    favouritesCount: number;
+    plannedCount: number;
+    patchFilters: (patch: Partial<ExploreFilters>) => void;
+}
 
-    const search = (
-        <SearchField
-            id={searchId}
-            value={filters.query}
-            onChange={query => patchFilters({ query })}
-            ariaLabel={searchAriaLabel}
-            clearLabel={searchClearLabel}
-        />
-    );
-
-    const toggles = (
+function FilterToggles({ filters, favouritesCount, plannedCount, patchFilters }: FilterTogglesProps) {
+    return (
         <div className="filter-bar__toggles">
             <button
                 type="button"
@@ -84,8 +66,16 @@ export function PlaceFilterBar({
             </button>
         </div>
     );
+}
 
-    const categories = (
+interface FilterCategoryChipsProps {
+    filters: ExploreFilters;
+    places: readonly Place[];
+    patchFilters: (patch: Partial<ExploreFilters>) => void;
+}
+
+function FilterCategoryChips({ filters, places, patchFilters }: FilterCategoryChipsProps) {
+    return (
         <div className="filter-chips" role="group" aria-label="Filter by category">
             <button
                 type="button"
@@ -118,12 +108,68 @@ export function PlaceFilterBar({
             })}
         </div>
     );
+}
 
-    const count = (
+function FilterCount({
+    filteredCount,
+    totalCount,
+    isMap,
+}: {
+    filteredCount: number;
+    totalCount: number;
+    isMap: boolean;
+}) {
+    return (
         <p className="filter-count" role="status" aria-live="polite">
-            Showing <strong>{filteredCount}</strong> of {places.length} {isMap ? 'places on the map' : 'places'}
+            Showing <strong>{filteredCount}</strong> of {totalCount} {isMap ? 'places on the map' : 'places'}
         </p>
     );
+}
+
+function ClearMapFiltersButton({ show, onClearFilters }: { show: boolean; onClearFilters?: (() => void) | undefined }) {
+    if (!show || !onClearFilters) return null;
+    return (
+        <button type="button" className="text-link" onClick={onClearFilters}>
+            Clear map filters
+        </button>
+    );
+}
+
+export function PlaceFilterBar({
+    variant = 'explore',
+    searchId,
+    searchAriaLabel,
+    searchClearLabel,
+    filters,
+    places,
+    filteredCount,
+    favouritesCount,
+    plannedCount = 0,
+    activeFilterCount,
+    patchFilters,
+    onClearFilters,
+}: PlaceFilterBarProps) {
+    const isMap = variant === 'map';
+
+    const search = (
+        <SearchField
+            id={searchId}
+            value={filters.query}
+            onChange={query => patchFilters({ query })}
+            ariaLabel={searchAriaLabel}
+            clearLabel={searchClearLabel}
+        />
+    );
+    const toggles = (
+        <FilterToggles
+            filters={filters}
+            favouritesCount={favouritesCount}
+            plannedCount={plannedCount}
+            patchFilters={patchFilters}
+        />
+    );
+    const categories = <FilterCategoryChips filters={filters} places={places} patchFilters={patchFilters} />;
+    const count = <FilterCount filteredCount={filteredCount} totalCount={places.length} isMap={isMap} />;
 
     if (isMap) {
         return (
@@ -135,11 +181,7 @@ export function PlaceFilterBar({
                 </div>
                 <div className="filter-bar__row filter-bar__row--bottom">
                     {count}
-                    {onClearFilters && activeFilterCount > 0 ? (
-                        <button type="button" className="text-link" onClick={onClearFilters}>
-                            Clear map filters
-                        </button>
-                    ) : null}
+                    <ClearMapFiltersButton show={activeFilterCount > 0} onClearFilters={onClearFilters} />
                 </div>
             </div>
         );

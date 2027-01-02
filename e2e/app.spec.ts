@@ -2459,6 +2459,26 @@ test('responsive: offline header fits at narrow widths', async ({ browser }) => 
     }
 });
 
+async function expectRoutesFitWidth(page: Page, width: number): Promise<void> {
+    const routes = ['', '#/warsaw/trip', '#/warsaw/plan', '#/warsaw/essentials', '#/warsaw/map'];
+    for (const hash of routes) {
+        await page.goto(`/${hash}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('main')).toBeVisible();
+        if (hash === '#/warsaw/map') {
+            await page.waitForSelector('.leaflet-container');
+            await page.waitForTimeout(500);
+        }
+        const overflow = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+        }));
+        expect(
+            overflow.scrollWidth,
+            `${hash || '#/warsaw/explore'} overflows by ${overflow.scrollWidth - overflow.innerWidth}px at ${width}px`
+        ).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    }
+}
+
 test('responsive: no horizontal overflow at 320, 768, 1024 and 1440 px', async ({ browser }) => {
     test.setTimeout(90_000);
 
@@ -2466,22 +2486,7 @@ test('responsive: no horizontal overflow at 320, 768, 1024 and 1440 px', async (
         const context = await browser.newContext({ viewport: { width, height: 900 } });
         const page = await context.newPage();
 
-        for (const hash of ['', '#/warsaw/trip', '#/warsaw/plan', '#/warsaw/essentials', '#/warsaw/map']) {
-            await page.goto(`/${hash}`, { waitUntil: 'domcontentloaded' });
-            await expect(page.locator('main')).toBeVisible();
-            if (hash === '#/warsaw/map') {
-                await page.waitForSelector('.leaflet-container');
-                await page.waitForTimeout(500);
-            }
-            const overflow = await page.evaluate(() => ({
-                scrollWidth: document.documentElement.scrollWidth,
-                innerWidth: window.innerWidth,
-            }));
-            expect(
-                overflow.scrollWidth,
-                `${hash || '#/warsaw/explore'} overflows by ${overflow.scrollWidth - overflow.innerWidth}px at ${width}px`
-            ).toBeLessThanOrEqual(overflow.innerWidth + 1);
-        }
+        await expectRoutesFitWidth(page, width);
 
         await page.goto('/');
         if (width < 900) {

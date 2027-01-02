@@ -94,86 +94,158 @@ interface PlanActionsProps {
     onSchedule: (placeId: string) => void;
 }
 
-export function PlanActions({ variant, place, scheduleEntry, tripDates, onQuickAdd, onSchedule }: PlanActionsProps) {
-    const dayReference = scheduleEntry ? formatDayReference(scheduleEntry.day, tripDates) : '';
+interface PlanActionLayout {
+    primaryClass: string;
+    secondaryClass: string;
+    primaryIconSize: number;
+    secondaryIconSize: number;
+}
 
-    if (variant === 'card') {
-        if (scheduleEntry) {
-            return (
-                <button
-                    type="button"
-                    className="btn btn--plan btn--sm is-scheduled"
-                    onClick={() => onSchedule(place.id)}
-                    aria-label={`Edit schedule for ${place.name} — ${dayReference} at ${scheduleEntry.time}`}
-                >
-                    <CalendarCheck size={16} aria-hidden="true" />
-                    <span>
-                        {dayReference} · {scheduleEntry.time}
-                    </span>
-                    <Pencil size={12} aria-hidden="true" />
-                </button>
-            );
-        }
+const PLAN_ACTION_LAYOUT: Record<'detail' | 'map', PlanActionLayout> = {
+    detail: {
+        primaryClass: 'btn btn--primary',
+        secondaryClass: 'btn btn--secondary',
+        primaryIconSize: 17,
+        secondaryIconSize: 16,
+    },
+    map: {
+        primaryClass: 'btn btn--primary btn--sm',
+        secondaryClass: 'btn btn--secondary btn--sm',
+        primaryIconSize: 15,
+        secondaryIconSize: 15,
+    },
+};
+
+function planActionLabel(
+    variant: 'detail' | 'map',
+    dayReference: string,
+    scheduleEntry: ScheduleEntry | null | undefined
+): string {
+    if (!scheduleEntry) return 'Add to plan';
+    if (variant === 'detail') return `Edit schedule · ${dayReference}, ${scheduleEntry.time}`;
+    return 'Edit plan';
+}
+
+interface CardPlanActionsProps {
+    place: Pick<Place, 'id' | 'name'>;
+    scheduleEntry: ScheduleEntry | null | undefined;
+    dayReference: string;
+    onQuickAdd: (placeId: string) => void;
+    onSchedule: (placeId: string) => void;
+}
+
+function CardPlanActions({ place, scheduleEntry, dayReference, onQuickAdd, onSchedule }: CardPlanActionsProps) {
+    if (scheduleEntry) {
         return (
-            <>
-                <button
-                    type="button"
-                    className="btn btn--plan btn--sm"
-                    onClick={() => onQuickAdd(place.id)}
-                    aria-label={`Add ${place.name} to your plan`}
-                >
-                    <CalendarPlus size={16} aria-hidden="true" />
-                    <span>Add to plan</span>
-                </button>
-                <button
-                    type="button"
-                    className="text-link"
-                    onClick={() => onSchedule(place.id)}
-                    aria-label={`Choose day and time for ${place.name}`}
-                >
-                    <CalendarDays size={15} aria-hidden="true" />
-                    Choose day &amp; time
-                </button>
-            </>
+            <button
+                type="button"
+                className="btn btn--plan btn--sm is-scheduled"
+                onClick={() => onSchedule(place.id)}
+                aria-label={`Edit schedule for ${place.name} — ${dayReference} at ${scheduleEntry.time}`}
+            >
+                <CalendarCheck size={16} aria-hidden="true" />
+                <span>
+                    {dayReference} · {scheduleEntry.time}
+                </span>
+                <Pencil size={12} aria-hidden="true" />
+            </button>
         );
     }
-
-    const isMap = variant === 'map';
-    const primaryClass = isMap ? 'btn btn--primary btn--sm' : 'btn btn--primary';
-    const secondaryClass = isMap ? 'btn btn--secondary btn--sm' : 'btn btn--secondary';
-    const primaryIconSize = isMap ? 15 : 17;
-    const secondaryIconSize = isMap ? 15 : 16;
-    let primaryLabel = 'Add to plan';
-    if (scheduleEntry) {
-        primaryLabel = variant === 'detail' ? `Edit schedule · ${dayReference}, ${scheduleEntry.time}` : 'Edit plan';
-    }
-
     return (
         <>
             <button
                 type="button"
-                className={primaryClass}
+                className="btn btn--plan btn--sm"
+                onClick={() => onQuickAdd(place.id)}
+                aria-label={`Add ${place.name} to your plan`}
+            >
+                <CalendarPlus size={16} aria-hidden="true" />
+                <span>Add to plan</span>
+            </button>
+            <button
+                type="button"
+                className="text-link"
+                onClick={() => onSchedule(place.id)}
+                aria-label={`Choose day and time for ${place.name}`}
+            >
+                <CalendarDays size={15} aria-hidden="true" />
+                Choose day &amp; time
+            </button>
+        </>
+    );
+}
+
+interface NonCardPlanActionsProps {
+    variant: 'detail' | 'map';
+    place: Pick<Place, 'id' | 'name'>;
+    scheduleEntry: ScheduleEntry | null | undefined;
+    dayReference: string;
+    onQuickAdd: (placeId: string) => void;
+    onSchedule: (placeId: string) => void;
+}
+
+function NonCardPlanActions({
+    variant,
+    place,
+    scheduleEntry,
+    dayReference,
+    onQuickAdd,
+    onSchedule,
+}: NonCardPlanActionsProps) {
+    const layout = PLAN_ACTION_LAYOUT[variant === 'map' ? 'map' : 'detail'];
+    const primaryLabel = planActionLabel(variant, dayReference, scheduleEntry);
+    return (
+        <>
+            <button
+                type="button"
+                className={layout.primaryClass}
                 onClick={() => (scheduleEntry ? onSchedule(place.id) : onQuickAdd(place.id))}
                 aria-label={scheduleEntry ? undefined : `Add ${place.name} to your plan`}
             >
                 {scheduleEntry ? (
-                    <CalendarCheck size={primaryIconSize} aria-hidden="true" />
+                    <CalendarCheck size={layout.primaryIconSize} aria-hidden="true" />
                 ) : (
-                    <CalendarPlus size={primaryIconSize} aria-hidden="true" />
+                    <CalendarPlus size={layout.primaryIconSize} aria-hidden="true" />
                 )}
                 {primaryLabel}
             </button>
             {scheduleEntry ? null : (
                 <button
                     type="button"
-                    className={secondaryClass}
+                    className={layout.secondaryClass}
                     onClick={() => onSchedule(place.id)}
                     aria-label={`Choose day and time for ${place.name}`}
                 >
-                    <CalendarDays size={secondaryIconSize} aria-hidden="true" />
+                    <CalendarDays size={layout.secondaryIconSize} aria-hidden="true" />
                     Choose day &amp; time
                 </button>
             )}
         </>
+    );
+}
+
+export function PlanActions({ variant, place, scheduleEntry, tripDates, onQuickAdd, onSchedule }: PlanActionsProps) {
+    const dayReference = scheduleEntry ? formatDayReference(scheduleEntry.day, tripDates) : '';
+
+    if (variant === 'card') {
+        return (
+            <CardPlanActions
+                place={place}
+                scheduleEntry={scheduleEntry}
+                dayReference={dayReference}
+                onQuickAdd={onQuickAdd}
+                onSchedule={onSchedule}
+            />
+        );
+    }
+    return (
+        <NonCardPlanActions
+            variant={variant}
+            place={place}
+            scheduleEntry={scheduleEntry}
+            dayReference={dayReference}
+            onQuickAdd={onQuickAdd}
+            onSchedule={onSchedule}
+        />
     );
 }

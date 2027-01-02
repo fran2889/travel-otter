@@ -126,6 +126,80 @@ function moveMapTo(map: L.Map, target: L.LatLngExpression, zoom: number, animate
     }
 }
 
+interface MapPickPanelProps {
+    pendingPick: { lat: number; lng: number } | null;
+    pinning: boolean;
+    online: boolean;
+    onConfirmPick: () => void;
+    onChooseAnotherSpot: () => void;
+    onCancelPick: () => void;
+}
+
+function MapPickPanel({
+    pendingPick,
+    pinning,
+    online,
+    onConfirmPick,
+    onChooseAnotherSpot,
+    onCancelPick,
+}: MapPickPanelProps) {
+    return (
+        <div className="map-pick-panel" role="region" aria-label="Choose hotel location">
+            <span className="map-pick-panel__icon" aria-hidden="true">
+                <Crosshair size={19} />
+            </span>
+            <div className="map-pick-panel__text" role="status" aria-live="polite">
+                <strong>{pendingPick ? 'Temporary pin placed' : 'Drop your hotel pin'}</strong>
+                <span>{pickPanelHint(pendingPick !== null, online)}</span>
+            </div>
+            <div className="map-pick-panel__actions">
+                {pendingPick ? (
+                    <>
+                        <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            onClick={onConfirmPick}
+                            disabled={pinning}
+                        >
+                            {pinning ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : null}
+                            Use this spot
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn--secondary btn--sm"
+                            onClick={onChooseAnotherSpot}
+                            disabled={pinning}
+                        >
+                            Choose another spot
+                        </button>
+                    </>
+                ) : null}
+                <button type="button" className="btn btn--ghost btn--sm" onClick={onCancelPick} disabled={pinning}>
+                    Cancel
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function MapLoadingNote() {
+    return (
+        <div className="map-loading" role="status">
+            <LoaderCircle size={17} className="spin" aria-hidden="true" />
+            Pinning your hotel…
+        </div>
+    );
+}
+
+function MapTileNote({ tileIssue, pinning }: { tileIssue: boolean; pinning: boolean }) {
+    if (!tileIssue || pinning) return null;
+    return (
+        <div className="map-tile-note" role="status">
+            Map tiles need a connection — your pins still work. Previously viewed tiles may still show.
+        </div>
+    );
+}
+
 export function MapView({
     places,
     selectedId,
@@ -426,60 +500,19 @@ export function MapView({
             </div>
 
             {pickMode ? (
-                <div className="map-pick-panel" role="region" aria-label="Choose hotel location">
-                    <span className="map-pick-panel__icon" aria-hidden="true">
-                        <Crosshair size={19} />
-                    </span>
-                    <div className="map-pick-panel__text" role="status" aria-live="polite">
-                        <strong>{pendingPick ? 'Temporary pin placed' : 'Drop your hotel pin'}</strong>
-                        <span>{pickPanelHint(pendingPick !== null, online)}</span>
-                    </div>
-                    <div className="map-pick-panel__actions">
-                        {pendingPick ? (
-                            <>
-                                <button
-                                    type="button"
-                                    className="btn btn--primary btn--sm"
-                                    onClick={onConfirmPick}
-                                    disabled={pinning}
-                                >
-                                    {pinning ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : null}
-                                    Use this spot
-                                </button>
-                                <button
-                                    type="button"
-                                    className="btn btn--secondary btn--sm"
-                                    onClick={onChooseAnotherSpot}
-                                    disabled={pinning}
-                                >
-                                    Choose another spot
-                                </button>
-                            </>
-                        ) : null}
-                        <button
-                            type="button"
-                            className="btn btn--ghost btn--sm"
-                            onClick={onCancelPick}
-                            disabled={pinning}
-                        >
-                            Cancel
-                        </button>
-                    </div>
-                </div>
+                <MapPickPanel
+                    pendingPick={pendingPick}
+                    pinning={pinning}
+                    online={online}
+                    onConfirmPick={onConfirmPick}
+                    onChooseAnotherSpot={onChooseAnotherSpot}
+                    onCancelPick={onCancelPick}
+                />
             ) : null}
 
-            {pinning ? (
-                <div className="map-loading" role="status">
-                    <LoaderCircle size={17} className="spin" aria-hidden="true" />
-                    Pinning your hotel…
-                </div>
-            ) : null}
+            {pinning ? <MapLoadingNote /> : null}
 
-            {tileIssue && !pinning ? (
-                <div className="map-tile-note" role="status">
-                    Map tiles need a connection — your pins still work. Previously viewed tiles may still show.
-                </div>
-            ) : null}
+            <MapTileNote tileIssue={tileIssue} pinning={pinning} />
         </div>
     );
 }

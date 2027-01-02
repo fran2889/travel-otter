@@ -19,16 +19,33 @@ export interface PlatformHints {
  * Google Maps. iPadOS can report a Mac user agent, so touch-capable Macs are
  * treated as iOS too.
  */
-export function detectMapPlatform(hints: PlatformHints = {}): MapPlatform {
-    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
-    const userAgent = hints.userAgent ?? nav?.userAgent ?? '';
-    const platform = hints.platform ?? nav?.platform ?? '';
-    const touchPoints = hints.maxTouchPoints ?? nav?.maxTouchPoints ?? 0;
+interface ResolvedPlatformHints {
+    userAgent: string;
+    platform: string;
+    maxTouchPoints: number;
+}
 
-    if (/iphone|ipad|ipod/i.test(userAgent) || (/mac/i.test(platform) && touchPoints > 1)) {
-        return 'ios';
-    }
-    if (/android/i.test(userAgent)) return 'android';
+function readGlobalHint<T>(read: (nav: Navigator) => T, fallback: T): T {
+    if (typeof navigator === 'undefined') return fallback;
+    return read(navigator);
+}
+
+function resolveHints(hints: PlatformHints): ResolvedPlatformHints {
+    return {
+        userAgent: hints.userAgent ?? readGlobalHint(nav => nav.userAgent, ''),
+        platform: hints.platform ?? readGlobalHint(nav => nav.platform, ''),
+        maxTouchPoints: hints.maxTouchPoints ?? readGlobalHint(nav => nav.maxTouchPoints, 0),
+    };
+}
+
+function isIosDevice({ userAgent, platform, maxTouchPoints }: ResolvedPlatformHints): boolean {
+    return /iphone|ipad|ipod/i.test(userAgent) || (/mac/i.test(platform) && maxTouchPoints > 1);
+}
+
+export function detectMapPlatform(hints: PlatformHints = {}): MapPlatform {
+    const resolved = resolveHints(hints);
+    if (isIosDevice(resolved)) return 'ios';
+    if (/android/i.test(resolved.userAgent)) return 'android';
     return 'desktop';
 }
 

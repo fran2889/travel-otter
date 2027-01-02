@@ -18,39 +18,49 @@ const COUNTRIES_URL = 'https://davidmegginson.github.io/ourairports-data/countri
 const EXTRA_COUNTRIES = new Set(['CY', 'TR']); // European destinations listed under Asia by OurAirports
 const OUT_FILE = new URL('../src/data/airports.ts', import.meta.url);
 
+function consumeQuoted(text, index, field) {
+    const char = text[index];
+    if (char !== '"') return { field: field + char, closed: false, nextIndex: index };
+    if (text[index + 1] === '"') return { field: field + '"', closed: false, nextIndex: index + 1 };
+    return { field, closed: true, nextIndex: index };
+}
+
+function consumeUnquoted(char, row, field, rows) {
+    if (char === '"') return { row, field, quoting: true };
+    if (char === ',') {
+        row.push(field);
+        return { row, field: '', quoting: false };
+    }
+    if (char === '\n') {
+        row.push(field);
+        rows.push(row);
+        return { row: [], field: '', quoting: false };
+    }
+    if (char === '\r') return { row, field, quoting: false };
+    return { row, field: field + char, quoting: false };
+}
+
 /** Minimal RFC-4180-style CSV parser (handles quoted fields, commas and newlines). */
 function parseCsv(text) {
     const rows = [];
     let row = [];
     let field = '';
     let quoted = false;
+    let index = 0;
 
-    for (let index = 0; index < text.length; index += 1) {
-        const char = text[index];
+    while (index < text.length) {
         if (quoted) {
-            if (char === '"') {
-                if (text[index + 1] === '"') {
-                    field += '"';
-                    index += 1;
-                } else {
-                    quoted = false;
-                }
-            } else {
-                field += char;
-            }
-        } else if (char === '"') {
-            quoted = true;
-        } else if (char === ',') {
-            row.push(field);
-            field = '';
-        } else if (char === '\n') {
-            row.push(field);
-            rows.push(row);
-            row = [];
-            field = '';
-        } else if (char !== '\r') {
-            field += char;
+            const parsed = consumeQuoted(text, index, field);
+            field = parsed.field;
+            quoted = !parsed.closed;
+            index = parsed.nextIndex + 1;
+            continue;
         }
+        const parsed = consumeUnquoted(text[index], row, field, rows);
+        row = parsed.row;
+        field = parsed.field;
+        quoted = parsed.quoting;
+        index += 1;
     }
 
     if (field !== '' || row.length > 0) {

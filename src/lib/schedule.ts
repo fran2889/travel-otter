@@ -179,6 +179,30 @@ export function getSuggestedSlot(
     return { day, time };
 }
 
+interface OverlapScan {
+    dayEntries: ScheduleEntry[];
+    startIndex: number;
+    a: ScheduleEntry;
+    aWindow: TimeWindow;
+    placesById: Record<string, Place>;
+    overlapping: Set<string>;
+}
+
+function markOverlapsFrom({ dayEntries, startIndex, a, aWindow, placesById, overlapping }: OverlapScan): void {
+    for (let j = startIndex; j < dayEntries.length; j += 1) {
+        const b = dayEntries[j];
+        if (!b) continue;
+        const bPlace = placesById[b.placeId];
+        if (!bPlace) continue;
+        const bWindow = entryWindow(b, bPlace);
+        if (bWindow.start >= aWindow.end) break;
+        if (windowsOverlap(aWindow, bWindow)) {
+            overlapping.add(a.id);
+            overlapping.add(b.id);
+        }
+    }
+}
+
 /** Ids of entries on a day that overlap at least one other stop. */
 export function findOverlappingEntryIds(
     entries: ScheduleEntry[],
@@ -194,20 +218,14 @@ export function findOverlappingEntryIds(
         if (!a) continue;
         const aPlace = placesById[a.placeId];
         if (!aPlace) continue;
-        const aWindow = entryWindow(a, aPlace);
-
-        for (let j = i + 1; j < dayEntries.length; j += 1) {
-            const b = dayEntries[j];
-            if (!b) continue;
-            const bPlace = placesById[b.placeId];
-            if (!bPlace) continue;
-            const bWindow = entryWindow(b, bPlace);
-            if (bWindow.start >= aWindow.end) break;
-            if (windowsOverlap(aWindow, bWindow)) {
-                overlapping.add(a.id);
-                overlapping.add(b.id);
-            }
-        }
+        markOverlapsFrom({
+            dayEntries,
+            startIndex: i + 1,
+            a,
+            aWindow: entryWindow(a, aPlace),
+            placesById,
+            overlapping,
+        });
     }
 
     return overlapping;
@@ -257,6 +275,23 @@ export function nextEntryId(): string {
  * Validate schedule data coming from localStorage.
  * Returns null when the value is not a usable schedule at all.
  */
+function isValidScheduleDay(value: unknown): value is number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TRIP_DAYS;
+}
+
+function parseScheduleItem(item: unknown, placesById: Record<string, Place>): ScheduleEntry | null {
+    if (!isRecord(item)) return null;
+    const id = item.id;
+    const placeId = item.placeId;
+    if (typeof id !== 'string' || typeof placeId !== 'string') return null;
+    const day = item.day;
+    if (!isValidScheduleDay(day)) return null;
+    const time = item.time;
+    if (typeof time !== 'string' || !isValidTime(time)) return null;
+    if (!placesById[placeId]) return null;
+    return { id, placeId, day, time };
+}
+
 export function sanitizeSchedule(value: unknown, placesById: Record<string, Place>): ScheduleEntry[] | null {
     if (!Array.isArray(value)) return null;
     const seenIds = new Set<string>();
@@ -264,23 +299,12 @@ export function sanitizeSchedule(value: unknown, placesById: Record<string, Plac
     const cleaned: ScheduleEntry[] = [];
 
     for (const item of value) {
-        if (!isRecord(item)) continue;
-        if (typeof item.id !== 'string' || typeof item.placeId !== 'string') continue;
-        if (typeof item.day !== 'number' || !Number.isInteger(item.day) || item.day < 1 || item.day > MAX_TRIP_DAYS) {
-            continue;
-        }
-        if (typeof item.time !== 'string' || !isValidTime(item.time)) continue;
-        if (!placesById[item.placeId]) continue;
-        if (seenIds.has(item.id) || seenPlaces.has(item.placeId)) continue;
+        const entry = parseScheduleItem(item, placesById);
+        if (!entry || seenIds.has(entry.id) || seenPlaces.has(entry.placeId)) continue;
 
-        seenIds.add(item.id);
-        seenPlaces.add(item.placeId);
-        cleaned.push({
-            id: item.id,
-            placeId: item.placeId,
-            day: item.day,
-            time: item.time,
-        });
+        seenIds.add(entry.id);
+        seenPlaces.add(entry.placeId);
+        cleaned.push(entry);
     }
 
     return cleaned;
