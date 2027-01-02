@@ -25,6 +25,79 @@ export const DIRECTION_LABELS: Record<FlightDirection, string> = {
 
 export type FlightDraft = Omit<Flight, 'id'>;
 
+function isNonEmptyString(value: unknown): value is string {
+    return typeof value === 'string' && value.trim() !== '';
+}
+
+function isFlightDirection(value: unknown): value is FlightDirection {
+    return value === 'incoming' || value === 'outgoing';
+}
+
+function isIsoDateString(value: unknown): value is string {
+    return typeof value === 'string' && isValidIsoDate(value);
+}
+
+function isValidTimeString(value: unknown): value is string {
+    return typeof value === 'string' && isValidTime(value);
+}
+
+function isKnownAirport(value: unknown, airports: CityAirport[]): value is string {
+    return typeof value === 'string' && Boolean(getAirport(airports, value));
+}
+
+function optionalArrivalTime(value: unknown): string | undefined {
+    return typeof value === 'string' && isValidTime(value) ? value : undefined;
+}
+
+function optionalNotes(value: unknown): string | undefined {
+    return isNonEmptyString(value) ? value.trim().slice(0, 240) : undefined;
+}
+
+type RequiredFlightFields = Omit<Flight, 'arrivalTime' | 'notes'>;
+
+function parseRequiredFlightFields(
+    item: Record<string, unknown>,
+    airports: CityAirport[]
+): RequiredFlightFields | null {
+    const id = item.id;
+    if (typeof id !== 'string' || id === '') return null;
+    const direction = item.direction;
+    if (!isFlightDirection(direction)) return null;
+    const flightNumber = item.flightNumber;
+    if (!isNonEmptyString(flightNumber)) return null;
+    const airport = item.airport;
+    if (!isKnownAirport(airport, airports)) return null;
+    const city = item.city;
+    if (!isNonEmptyString(city)) return null;
+    const date = item.date;
+    if (!isIsoDateString(date)) return null;
+    const departureTime = item.departureTime;
+    if (!isValidTimeString(departureTime)) return null;
+
+    return {
+        id,
+        direction,
+        flightNumber: flightNumber.trim().slice(0, 24),
+        airport,
+        city: city.trim().slice(0, 80),
+        date,
+        departureTime,
+    };
+}
+
+function parseFlightItem(item: unknown, airports: CityAirport[]): Flight | null {
+    if (!isRecord(item)) return null;
+    const base = parseRequiredFlightFields(item, airports);
+    if (!base) return null;
+    const arrivalTime = optionalArrivalTime(item.arrivalTime);
+    const notes = optionalNotes(item.notes);
+    return {
+        ...base,
+        ...(arrivalTime ? { arrivalTime } : {}),
+        ...(notes ? { notes } : {}),
+    };
+}
+
 /** Validate flight data coming from localStorage. Returns null if the value is not a list. */
 export function sanitizeFlights(value: unknown, airports: CityAirport[]): Flight[] | null {
     if (!Array.isArray(value)) return null;
@@ -32,32 +105,10 @@ export function sanitizeFlights(value: unknown, airports: CityAirport[]): Flight
     const cleaned: Flight[] = [];
 
     for (const item of value) {
-        if (!isRecord(item)) continue;
-        if (typeof item.id !== 'string' || item.id === '' || seen.has(item.id)) continue;
-        if (item.direction !== 'incoming' && item.direction !== 'outgoing') continue;
-        if (typeof item.flightNumber !== 'string' || item.flightNumber.trim() === '') continue;
-        if (typeof item.airport !== 'string' || !getAirport(airports, item.airport)) continue;
-        if (typeof item.city !== 'string' || item.city.trim() === '') continue;
-        if (typeof item.date !== 'string' || !isValidIsoDate(item.date)) continue;
-        if (typeof item.departureTime !== 'string' || !isValidTime(item.departureTime)) continue;
-
-        const arrivalTime =
-            typeof item.arrivalTime === 'string' && isValidTime(item.arrivalTime) ? item.arrivalTime : undefined;
-        const notes =
-            typeof item.notes === 'string' && item.notes.trim() !== '' ? item.notes.trim().slice(0, 240) : undefined;
-
-        seen.add(item.id);
-        cleaned.push({
-            id: item.id,
-            direction: item.direction,
-            flightNumber: item.flightNumber.trim().slice(0, 24),
-            airport: item.airport,
-            city: item.city.trim().slice(0, 80),
-            date: item.date,
-            departureTime: item.departureTime,
-            ...(arrivalTime ? { arrivalTime } : {}),
-            ...(notes ? { notes } : {}),
-        });
+        const flight = parseFlightItem(item, airports);
+        if (!flight || seen.has(flight.id)) continue;
+        seen.add(flight.id);
+        cleaned.push(flight);
     }
 
     return cleaned;
@@ -93,27 +144,53 @@ export function getFlightPlanDate(
  * falling back to the earliest/latest dated flight when one direction is missing.
  * Returns null when there are no dated flights or the resulting range is invalid.
  */
-export function suggestTripDatesFromFlights(flights: Flight[]): TripDates | null {
-    let earliestDate: string | undefined;
-    let latestDate: string | undefined;
+interface FlightDateExtremes {
+    earliestDate: string | undefined;
+    latestDate: string | undefined;
+    earliestIncoming: string | undefined;
+    latestOutgoing: string | undefined;
+}
+
+function earliestDate(current: string | undefined, candidate: string): string {
+    return current === undefined || candidate < current ? candidate : current;
+}
+
+function latestDate(current: string | undefined, candidate: string): string {
+    return current === undefined || candidate > current ? candidate : current;
+}
+
+function collectFlightDateExtremes(flights: Flight[]): FlightDateExtremes {
+    let earliestDateValue: string | undefined;
+    let latestDateValue: string | undefined;
     let earliestIncoming: string | undefined;
     let latestOutgoing: string | undefined;
 
     for (const flight of flights) {
         if (!isValidIsoDate(flight.date)) continue;
         const planDate = getFlightPlanDate(flight);
-        if (!earliestDate || planDate < earliestDate) earliestDate = planDate;
-        if (!latestDate || planDate > latestDate) latestDate = planDate;
-        if (flight.direction === 'incoming' && (!earliestIncoming || planDate < earliestIncoming)) {
-            earliestIncoming = planDate;
-        }
-        if (flight.direction === 'outgoing' && (!latestOutgoing || planDate > latestOutgoing)) {
-            latestOutgoing = planDate;
-        }
+        earliestDateValue = earliestDate(earliestDateValue, planDate);
+        latestDateValue = latestDate(latestDateValue, planDate);
+        if (flight.direction === 'incoming') earliestIncoming = earliestDate(earliestIncoming, planDate);
+        if (flight.direction === 'outgoing') latestOutgoing = latestDate(latestOutgoing, planDate);
     }
 
-    const startDate = earliestIncoming ?? earliestDate;
-    const endDate = latestOutgoing ?? latestDate;
+    return {
+        earliestDate: earliestDateValue,
+        latestDate: latestDateValue,
+        earliestIncoming,
+        latestOutgoing,
+    };
+}
+
+export function suggestTripDatesFromFlights(flights: Flight[]): TripDates | null {
+    const {
+        earliestDate: earliestDateValue,
+        latestDate: latestDateValue,
+        earliestIncoming,
+        latestOutgoing,
+    } = collectFlightDateExtremes(flights);
+    const startDate = earliestIncoming ?? earliestDateValue;
+    const endDate = latestOutgoing ?? latestDateValue;
     if (!startDate || !endDate) return null;
 
     const suggestion: TripDates = { startDate, endDate };
@@ -146,23 +223,12 @@ export interface FlightDateTripNote {
     message: string;
 }
 
-/** Gentle, non-blocking note comparing a flight date with the trip range. */
-export function flightDateTripNote(
+function alignedDateNote(
     direction: FlightDirection,
-    date: string,
-    tripDates: TripDates | null
+    isStart: boolean,
+    isEnd: boolean,
+    range: string
 ): FlightDateTripNote | null {
-    if (!tripDates || !isValidTripDates(tripDates) || !isValidIsoDate(date)) return null;
-
-    const range = formatTripDateRange(tripDates.startDate, tripDates.endDate);
-    if (date < tripDates.startDate || date > tripDates.endDate) {
-        return {
-            status: 'warning',
-            message: `This date is outside your trip dates (${range}). You can still save the flight.`,
-        };
-    }
-    const isStart = date === tripDates.startDate;
-    const isEnd = date === tripDates.endDate;
     if (direction === 'incoming' && isStart) {
         return {
             status: 'aligned',
@@ -181,5 +247,25 @@ export function flightDateTripNote(
     if (isEnd) {
         return { status: 'aligned', message: `Matches your trip end date (${range}).` };
     }
+    return null;
+}
+
+/** Gentle, non-blocking note comparing a flight date with the trip range. */
+export function flightDateTripNote(
+    direction: FlightDirection,
+    date: string,
+    tripDates: TripDates | null
+): FlightDateTripNote | null {
+    if (!tripDates || !isValidTripDates(tripDates) || !isValidIsoDate(date)) return null;
+
+    const range = formatTripDateRange(tripDates.startDate, tripDates.endDate);
+    if (date < tripDates.startDate || date > tripDates.endDate) {
+        return {
+            status: 'warning',
+            message: `This date is outside your trip dates (${range}). You can still save the flight.`,
+        };
+    }
+    const aligned = alignedDateNote(direction, date === tripDates.startDate, date === tripDates.endDate, range);
+    if (aligned) return aligned;
     return { status: 'inside', message: `Falls within your trip dates (${range}).` };
 }

@@ -22,16 +22,18 @@ import {
 import type { CSSProperties } from 'react';
 
 import { useCity } from '../cities/CityContext';
+import type { CityAirport } from '../cities/types';
 import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { formatCostRange } from '../lib/currency';
 import { formatDayDate } from '../lib/dates';
+import type { PlaceDateAdvice } from '../lib/dateStatus';
 import { getPlaceDateStatus } from '../lib/dateStatus';
 import { formatFlightRoute, formatFlightTimes } from '../lib/flights';
 import { formatDuration, pluralize } from '../lib/format';
 import { formatKm, type LegInfo } from '../lib/geo';
 import type { DaySummary } from '../lib/itinerary';
 import { entryEndMinutes, formatTimeRange, minutesToTime } from '../lib/schedule';
-import type { Currency, DayId, ExchangeRate, Flight, Hotel, Place, ScheduleEntry } from '../types';
+import type { Currency, DayId, DayMeta, ExchangeRate, Flight, Hotel, Place, ScheduleEntry } from '../types';
 import { CostBadge } from './PlacePrimitives';
 
 interface DayPlanColumnProps {
@@ -72,6 +74,257 @@ function HotelLegConnector({ label, leg }: HotelLegConnectorProps) {
     );
 }
 
+interface DayStatsProps {
+    summary: DaySummary;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    label: string;
+}
+
+function DayStats({ summary, currency, exchangeRate, label }: DayStatsProps) {
+    return (
+        <ul className="day-plan__stats" aria-label={label}>
+            <li>
+                <CalendarRange size={15} aria-hidden="true" />
+                {pluralize(summary.stopCount, 'stop', 'stops')}
+            </li>
+            <li>
+                <Wallet size={15} aria-hidden="true" />
+                {formatCostRange(summary.minCost, summary.maxCost, currency, exchangeRate)}
+            </li>
+            {summary.stopCount > 0 ? (
+                <li>
+                    <Footprints size={15} aria-hidden="true" />≈ {summary.walkKm.toFixed(1)} km on foot
+                </li>
+            ) : null}
+            {summary.transitHops > 0 ? (
+                <li>
+                    <BusFront size={15} aria-hidden="true" />
+                    {pluralize(summary.transitHops, 'transit hop', 'transit hops')}
+                </li>
+            ) : null}
+        </ul>
+    );
+}
+
+interface DayPlanHeaderProps {
+    day: DayId;
+    date: string | null;
+    meta: DayMeta;
+    compact: boolean;
+    summary: DaySummary;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+}
+
+function DayPlanHeader({ day, date, meta, compact, summary, currency, exchangeRate }: DayPlanHeaderProps) {
+    const dateLabel = date ? `${meta.label} · ${formatDayDate(date)}` : meta.label;
+    const stats = (
+        <DayStats summary={summary} currency={currency} exchangeRate={exchangeRate} label={`${meta.label} totals`} />
+    );
+    if (compact) {
+        return (
+            <header className="day-plan__head day-plan__head--compact">
+                <h2 id={`day-${day}-heading`}>{dateLabel}</h2>
+                {stats}
+            </header>
+        );
+    }
+    return (
+        <header className="day-plan__head">
+            <p className="eyebrow">{dateLabel}</p>
+            <h2 id={`day-${day}-heading`}>{meta.title}</h2>
+            <p className="day-plan__kicker">{meta.kicker}</p>
+            <p className="day-plan__summary">{meta.summary}</p>
+            {stats}
+        </header>
+    );
+}
+
+interface DayFlightsProps {
+    day: DayId;
+    date: string | null;
+    flights: Flight[];
+    airports: CityAirport[];
+}
+
+function DayFlights({ day, date, flights, airports }: DayFlightsProps) {
+    if (flights.length === 0) return null;
+    const flightDayLabel = date ? formatDayDate(date) : `Day ${day}`;
+    return (
+        <div className="day-flights" role="group" aria-label={`Flights on ${flightDayLabel}`}>
+            {flights.map(flight => {
+                const FlightIcon = flight.direction === 'incoming' ? PlaneLanding : PlaneTakeoff;
+                return (
+                    <p key={flight.id} className={`day-flight day-flight--${flight.direction}`}>
+                        <FlightIcon size={15} aria-hidden="true" />
+                        <span className="day-flight__text">
+                            <strong>
+                                {flight.direction === 'incoming' ? 'Arrival' : 'Departure'} · {flight.flightNumber}
+                            </strong>{' '}
+                            <span>{formatFlightTimes(flight)}</span>
+                            <small>{formatFlightRoute(flight, airports)}</small>
+                        </span>
+                    </p>
+                );
+            })}
+        </div>
+    );
+}
+
+function TimelineLeg({ leg }: { leg: LegInfo }) {
+    return (
+        <div className={`timeline__connector${leg.walkable ? '' : ' timeline__connector--transit'}`}>
+            {leg.walkable ? <Footprints size={14} aria-hidden="true" /> : <BusFront size={14} aria-hidden="true" />}
+            <span>
+                {leg.walkable
+                    ? `≈ ${leg.minutes} min walk · ${formatKm(leg.routeKm)}`
+                    : `${formatKm(leg.straightKm)} apart — hop on a tram or bus, or grab a Bolt`}
+            </span>
+        </div>
+    );
+}
+
+function DateAdviceMessages({ advice }: { advice: PlaceDateAdvice }) {
+    return (
+        <>
+            {advice.messages.map(message => (
+                <p key={message} className={`timeline__date-note timeline__date-note--${advice.status}`}>
+                    {advice.status === 'good' ? (
+                        <CalendarCheck size={13} aria-hidden="true" />
+                    ) : (
+                        <TriangleAlert size={13} aria-hidden="true" />
+                    )}
+                    {message}
+                </p>
+            ))}
+        </>
+    );
+}
+
+interface TimelineEntryProps {
+    entry: ScheduleEntry;
+    place: Place;
+    leg: LegInfo | undefined;
+    isOverlap: boolean;
+    date: string | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    onOpenSchedule: (placeId: string) => void;
+    onRemoveEntry: (entryId: string) => void;
+    onOpenDetails: (placeId: string) => void;
+}
+
+function TimelineEntry({
+    entry,
+    place,
+    leg,
+    isOverlap,
+    date,
+    currency,
+    exchangeRate,
+    onOpenSchedule,
+    onRemoveEntry,
+    onOpenDetails,
+}: TimelineEntryProps) {
+    const catMeta = CATEGORY_META[place.category];
+    const CatIcon = catMeta.icon;
+    const style = categoryStyle(catMeta);
+    const end = entryEndMinutes(entry, place);
+    const dateAdvice = getPlaceDateStatus(place, date);
+
+    return (
+        <li className="timeline__group" style={style}>
+            {leg ? <TimelineLeg leg={leg} /> : null}
+
+            <div className="timeline__item">
+                <div className="timeline__time" aria-hidden="true">
+                    <span className="timeline__start">{entry.time}</span>
+                    <span className="timeline__end">
+                        to {minutesToTime(end)}
+                        {end >= 1440 ? ' +1' : ''}
+                    </span>
+                </div>
+
+                <div className={`timeline__card${isOverlap ? ' has-overlap' : ''}`}>
+                    <div className="timeline__card-top">
+                        <span className="timeline__area">
+                            <CatIcon size={13} strokeWidth={2.2} aria-hidden="true" />
+                            {catMeta.label} · {place.area}
+                        </span>
+                        <div className="timeline__tools">
+                            <button
+                                type="button"
+                                className="icon-btn icon-btn--sm"
+                                onClick={() => onOpenSchedule(place.id)}
+                                aria-label={`Edit day and time for ${place.name}`}
+                                title="Edit day & time"
+                            >
+                                <Pencil size={15} aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                className="icon-btn icon-btn--sm"
+                                onClick={() => onRemoveEntry(entry.id)}
+                                aria-label={`Remove ${place.name} from your plan`}
+                                title="Remove from plan"
+                            >
+                                <X size={16} aria-hidden="true" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <h3 className="timeline__title">
+                        <button type="button" className="timeline__title-btn" onClick={() => onOpenDetails(place.id)}>
+                            {place.name}
+                        </button>
+                    </h3>
+
+                    <p className="timeline__meta">
+                        <span className="timeline__meta-item">
+                            <Clock size={13} aria-hidden="true" />
+                            {formatDuration(place.durationMin)}
+                        </span>
+                        <span className="timeline__meta-item">{formatTimeRange(entry, place)}</span>
+                        <CostBadge place={place} currency={currency} exchangeRate={exchangeRate} small />
+                    </p>
+
+                    {place.eventDate ? (
+                        <p className="timeline__event">
+                            <CalendarDays size={13} aria-hidden="true" />
+                            Fixed date: {place.eventDate}
+                        </p>
+                    ) : null}
+
+                    <DateAdviceMessages advice={dateAdvice} />
+
+                    {isOverlap ? (
+                        <p className="timeline__warning">
+                            <TriangleAlert size={13} aria-hidden="true" />
+                            Overlaps another stop — tap the pencil to move it.
+                        </p>
+                    ) : null}
+                </div>
+            </div>
+        </li>
+    );
+}
+
+function DayEmptyState({ day, date, onExplore }: { day: DayId; date: string | null; onExplore: () => void }) {
+    return (
+        <div className="day-empty">
+            <div className="day-empty__icon" aria-hidden="true">
+                <Plus size={22} />
+            </div>
+            <h3>{date ? `${formatDayDate(date)} is wide open` : `Day ${day} is wide open`}</h3>
+            <p>Add a stop from the shortlist or move something over from another day.</p>
+            <button type="button" className="btn btn--primary btn--sm" onClick={onExplore}>
+                Find places to add
+            </button>
+        </div>
+    );
+}
+
 export function DayPlanColumn({
     day,
     date,
@@ -94,29 +347,6 @@ export function DayPlanColumn({
     const dayEntries = entries.filter(entry => placesById[entry.placeId]);
     const compactHead = isExtraDay || dayEntries.length === 0;
     const legByTarget = new Map(summary.betweenLegs.map(item => [item.toPlaceId, item.leg]));
-    const stats = (
-        <ul className="day-plan__stats" aria-label={`${meta.label} totals`}>
-            <li>
-                <CalendarRange size={15} aria-hidden="true" />
-                {pluralize(summary.stopCount, 'stop', 'stops')}
-            </li>
-            <li>
-                <Wallet size={15} aria-hidden="true" />
-                {formatCostRange(summary.minCost, summary.maxCost, currency, exchangeRate)}
-            </li>
-            {summary.stopCount > 0 ? (
-                <li>
-                    <Footprints size={15} aria-hidden="true" />≈ {summary.walkKm.toFixed(1)} km on foot
-                </li>
-            ) : null}
-            {summary.transitHops > 0 ? (
-                <li>
-                    <BusFront size={15} aria-hidden="true" />
-                    {pluralize(summary.transitHops, 'transit hop', 'transit hops')}
-                </li>
-            ) : null}
-        </ul>
-    );
 
     const extraDayStyle: CSSProperties & { '--day-accent': string; '--day-soft': string } = {
         '--day-accent': 'var(--amber-ink)',
@@ -129,57 +359,20 @@ export function DayPlanColumn({
             aria-labelledby={`day-${day}-heading`}
             style={isExtraDay ? extraDayStyle : undefined}
         >
-            {compactHead ? (
-                <header className="day-plan__head day-plan__head--compact">
-                    <h2 id={`day-${day}-heading`}>{date ? `${meta.label} · ${formatDayDate(date)}` : meta.label}</h2>
-                    {stats}
-                </header>
-            ) : (
-                <header className="day-plan__head">
-                    <p className="eyebrow">{date ? `${meta.label} · ${formatDayDate(date)}` : meta.label}</p>
-                    <h2 id={`day-${day}-heading`}>{meta.title}</h2>
-                    <p className="day-plan__kicker">{meta.kicker}</p>
-                    <p className="day-plan__summary">{meta.summary}</p>
-                    {stats}
-                </header>
-            )}
+            <DayPlanHeader
+                day={day}
+                date={date}
+                meta={meta}
+                compact={compactHead}
+                summary={summary}
+                currency={currency}
+                exchangeRate={exchangeRate}
+            />
 
-            {flights.length > 0 ? (
-                <div
-                    className="day-flights"
-                    role="group"
-                    aria-label={`Flights on ${date ? formatDayDate(date) : `Day ${day}`}`}
-                >
-                    {flights.map(flight => {
-                        const FlightIcon = flight.direction === 'incoming' ? PlaneLanding : PlaneTakeoff;
-                        return (
-                            <p key={flight.id} className={`day-flight day-flight--${flight.direction}`}>
-                                <FlightIcon size={15} aria-hidden="true" />
-                                <span className="day-flight__text">
-                                    <strong>
-                                        {flight.direction === 'incoming' ? 'Arrival' : 'Departure'} ·{' '}
-                                        {flight.flightNumber}
-                                    </strong>{' '}
-                                    <span>{formatFlightTimes(flight)}</span>
-                                    <small>{formatFlightRoute(flight, city.airports)}</small>
-                                </span>
-                            </p>
-                        );
-                    })}
-                </div>
-            ) : null}
+            <DayFlights day={day} date={date} flights={flights} airports={city.airports} />
 
             {dayEntries.length === 0 ? (
-                <div className="day-empty">
-                    <div className="day-empty__icon" aria-hidden="true">
-                        <Plus size={22} />
-                    </div>
-                    <h3>{date ? `${formatDayDate(date)} is wide open` : `Day ${day} is wide open`}</h3>
-                    <p>Add a stop from the shortlist or move something over from another day.</p>
-                    <button type="button" className="btn btn--primary btn--sm" onClick={onExplore}>
-                        Find places to add
-                    </button>
-                </div>
+                <DayEmptyState day={day} date={date} onExplore={onExplore} />
             ) : (
                 <ol className="timeline">
                     {hotel && summary.startLeg ? (
@@ -189,124 +382,20 @@ export function DayPlanColumn({
                     {dayEntries.map(entry => {
                         const place = placesById[entry.placeId];
                         if (!place) return null;
-                        const catMeta = CATEGORY_META[place.category];
-                        const CatIcon = catMeta.icon;
-                        const style = categoryStyle(catMeta);
-                        const leg = legByTarget.get(place.id);
-                        const end = entryEndMinutes(entry, place);
-                        const isOverlap = overlapIds.has(entry.id);
-                        const dateAdvice = getPlaceDateStatus(place, date);
-
                         return (
-                            <li key={entry.id} className="timeline__group" style={style}>
-                                {leg ? (
-                                    <div
-                                        className={`timeline__connector${leg.walkable ? '' : ' timeline__connector--transit'}`}
-                                    >
-                                        {leg.walkable ? (
-                                            <Footprints size={14} aria-hidden="true" />
-                                        ) : (
-                                            <BusFront size={14} aria-hidden="true" />
-                                        )}
-                                        <span>
-                                            {leg.walkable
-                                                ? `≈ ${leg.minutes} min walk · ${formatKm(leg.routeKm)}`
-                                                : `${formatKm(leg.straightKm)} apart — hop on a tram or bus, or grab a Bolt`}
-                                        </span>
-                                    </div>
-                                ) : null}
-
-                                <div className="timeline__item">
-                                    <div className="timeline__time" aria-hidden="true">
-                                        <span className="timeline__start">{entry.time}</span>
-                                        <span className="timeline__end">
-                                            to {minutesToTime(end)}
-                                            {end >= 1440 ? ' +1' : ''}
-                                        </span>
-                                    </div>
-
-                                    <div className={`timeline__card${isOverlap ? ' has-overlap' : ''}`}>
-                                        <div className="timeline__card-top">
-                                            <span className="timeline__area">
-                                                <CatIcon size={13} strokeWidth={2.2} aria-hidden="true" />
-                                                {catMeta.label} · {place.area}
-                                            </span>
-                                            <div className="timeline__tools">
-                                                <button
-                                                    type="button"
-                                                    className="icon-btn icon-btn--sm"
-                                                    onClick={() => onOpenSchedule(place.id)}
-                                                    aria-label={`Edit day and time for ${place.name}`}
-                                                    title="Edit day & time"
-                                                >
-                                                    <Pencil size={15} aria-hidden="true" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="icon-btn icon-btn--sm"
-                                                    onClick={() => onRemoveEntry(entry.id)}
-                                                    aria-label={`Remove ${place.name} from your plan`}
-                                                    title="Remove from plan"
-                                                >
-                                                    <X size={16} aria-hidden="true" />
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <h3 className="timeline__title">
-                                            <button
-                                                type="button"
-                                                className="timeline__title-btn"
-                                                onClick={() => onOpenDetails(place.id)}
-                                            >
-                                                {place.name}
-                                            </button>
-                                        </h3>
-
-                                        <p className="timeline__meta">
-                                            <span className="timeline__meta-item">
-                                                <Clock size={13} aria-hidden="true" />
-                                                {formatDuration(place.durationMin)}
-                                            </span>
-                                            <span className="timeline__meta-item">{formatTimeRange(entry, place)}</span>
-                                            <CostBadge
-                                                place={place}
-                                                currency={currency}
-                                                exchangeRate={exchangeRate}
-                                                small
-                                            />
-                                        </p>
-
-                                        {place.eventDate ? (
-                                            <p className="timeline__event">
-                                                <CalendarDays size={13} aria-hidden="true" />
-                                                Fixed date: {place.eventDate}
-                                            </p>
-                                        ) : null}
-
-                                        {dateAdvice.messages.map(message => (
-                                            <p
-                                                key={message}
-                                                className={`timeline__date-note timeline__date-note--${dateAdvice.status}`}
-                                            >
-                                                {dateAdvice.status === 'good' ? (
-                                                    <CalendarCheck size={13} aria-hidden="true" />
-                                                ) : (
-                                                    <TriangleAlert size={13} aria-hidden="true" />
-                                                )}
-                                                {message}
-                                            </p>
-                                        ))}
-
-                                        {isOverlap ? (
-                                            <p className="timeline__warning">
-                                                <TriangleAlert size={13} aria-hidden="true" />
-                                                Overlaps another stop — tap the pencil to move it.
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                </div>
-                            </li>
+                            <TimelineEntry
+                                key={entry.id}
+                                entry={entry}
+                                place={place}
+                                leg={legByTarget.get(place.id)}
+                                isOverlap={overlapIds.has(entry.id)}
+                                date={date}
+                                currency={currency}
+                                exchangeRate={exchangeRate}
+                                onOpenSchedule={onOpenSchedule}
+                                onRemoveEntry={onRemoveEntry}
+                                onOpenDetails={onOpenDetails}
+                            />
                         );
                     })}
 

@@ -29,6 +29,48 @@ function validateDraft(startDate: string, endDate: string): string | null {
     return null;
 }
 
+function shouldShowError(
+    liveError: string | null,
+    submitted: boolean,
+    touchedStart: boolean,
+    touchedEnd: boolean
+): boolean {
+    return liveError !== null && (submitted || touchedStart || touchedEnd);
+}
+
+function datesDescriptionIds(showError: boolean): string {
+    return showError ? 'trip-dates-error trip-dates-hint' : 'trip-dates-hint';
+}
+
+interface QuickDurationPickerProps {
+    startDate: string;
+    endDate: string;
+    onApplyDuration: (nights: number) => void;
+}
+
+function QuickDurationPicker({ startDate, endDate, onApplyDuration }: QuickDurationPickerProps) {
+    if (!isValidIsoDate(startDate)) return null;
+    return (
+        <div className="quick-durations" role="group" aria-label="Quick trip lengths">
+            <span className="quick-durations__label">Quick pick</span>
+            {QUICK_TRIP_NIGHTS.map(nights => {
+                const active = endDate === addDays(startDate, nights);
+                return (
+                    <button
+                        key={nights}
+                        type="button"
+                        className={`chip chip--tiny${active ? ' is-active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => onApplyDuration(nights)}
+                    >
+                        {nights} nights
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
 export function TripDatesDialog({ open, tripDates, onClose, onSave, onClear }: TripDatesDialogProps) {
     const [startDate, setStartDate] = useState(tripDates?.startDate ?? '');
     const [endDate, setEndDate] = useState(tripDates?.endDate ?? '');
@@ -48,7 +90,9 @@ export function TripDatesDialog({ open, tripDates, onClose, onSave, onClear }: T
     const liveError = validateDraft(startDate, endDate);
     const valid = liveError === null;
     const draft: TripDates | null = valid ? { startDate, endDate } : null;
-    const showError = Boolean(liveError) && (submitted || touchedStart || touchedEnd);
+    const showError = shouldShowError(liveError, submitted, touchedStart, touchedEnd);
+    const errorMessage = showError ? liveError : null;
+    const describedBy = datesDescriptionIds(showError);
 
     const handleStartChange = (value: string) => {
         setStartDate(value);
@@ -107,7 +151,7 @@ export function TripDatesDialog({ open, tripDates, onClose, onSave, onClear }: T
                             value={startDate}
                             onChange={event => handleStartChange(event.target.value)}
                             aria-invalid={showError}
-                            aria-describedby={showError ? 'trip-dates-error trip-dates-hint' : 'trip-dates-hint'}
+                            aria-describedby={describedBy}
                         />
                     </div>
                     <div className="field-group">
@@ -121,33 +165,15 @@ export function TripDatesDialog({ open, tripDates, onClose, onSave, onClear }: T
                             value={endDate}
                             onChange={event => handleEndChange(event.target.value)}
                             aria-invalid={showError}
-                            aria-describedby={showError ? 'trip-dates-error trip-dates-hint' : 'trip-dates-hint'}
+                            aria-describedby={describedBy}
                         />
                     </div>
                 </div>
 
-                {isValidIsoDate(startDate) ? (
-                    <div className="quick-durations" role="group" aria-label="Quick trip lengths">
-                        <span className="quick-durations__label">Quick pick</span>
-                        {QUICK_TRIP_NIGHTS.map(nights => {
-                            const active = endDate === addDays(startDate, nights);
-                            return (
-                                <button
-                                    key={nights}
-                                    type="button"
-                                    className={`chip chip--tiny${active ? ' is-active' : ''}`}
-                                    aria-pressed={active}
-                                    onClick={() => applyDuration(nights)}
-                                >
-                                    {nights} nights
-                                </button>
-                            );
-                        })}
-                    </div>
-                ) : null}
+                <QuickDurationPicker startDate={startDate} endDate={endDate} onApplyDuration={applyDuration} />
 
                 <p className="form-hint" id="trip-dates-hint">
-                    {draft && valid
+                    {draft
                         ? `${formatTripLength(draft)} — both dates are included.`
                         : `Both dates are included. Trips can span up to ${MAX_TRIP_DAYS} days.`}
                 </p>
@@ -156,9 +182,9 @@ export function TripDatesDialog({ open, tripDates, onClose, onSave, onClear }: T
                     trip dates” so you can move or remove them.
                 </p>
 
-                {showError && liveError ? (
+                {errorMessage ? (
                     <p className="form-error" id="trip-dates-error" role="alert">
-                        {liveError}
+                        {errorMessage}
                     </p>
                 ) : null}
 

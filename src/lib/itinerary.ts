@@ -50,6 +50,45 @@ function emptyDay(day: DayId): DaySummary {
  * Walking totals only include legs that are reasonable on foot (straight-line ≤ 2 km);
  * longer hops are counted as "transitHops" and left out of the walking total.
  */
+function addPlaceToSummary(summary: DaySummary, place: Place): void {
+    summary.stopCount += 1;
+    summary.minCost += place.minCost;
+    summary.maxCost += place.maxCost;
+    if (place.minCost === 0 && place.maxCost === 0) summary.freeAlwaysCount += 1;
+    if (place.costKind === 'free-day') summary.freeDayCount += 1;
+    if (place.costKind === 'tip') summary.tipCount += 1;
+}
+
+function addWalkLeg(summary: DaySummary, leg: LegInfo): void {
+    if (!leg.walkable) return;
+    summary.walkKm += leg.routeKm;
+    summary.walkMin += leg.minutes;
+}
+
+function addHotelLegs(summary: DaySummary, hotel: Hotel, first: Place, last: Place): void {
+    const startLeg = getLeg(hotel, first);
+    const endLeg = getLeg(last, hotel);
+    summary.startLeg = startLeg;
+    summary.endLeg = endLeg;
+    addWalkLeg(summary, startLeg);
+    addWalkLeg(summary, endLeg);
+}
+
+function addBetweenLegs(summary: DaySummary, points: Place[]): void {
+    for (let index = 1; index < points.length; index += 1) {
+        const from = points[index - 1];
+        const to = points[index];
+        if (!from || !to) continue;
+        const leg = getLeg(from, to);
+        summary.betweenLegs.push({ fromPlaceId: from.id, toPlaceId: to.id, leg });
+        if (leg.walkable) {
+            addWalkLeg(summary, leg);
+        } else {
+            summary.transitHops += 1;
+        }
+    }
+}
+
 export function summarizeDay(
     entries: ScheduleEntry[],
     day: DayId,
@@ -64,46 +103,15 @@ export function summarizeDay(
         const place = placesById[entry.placeId];
         if (!place) continue;
         points.push(place);
-        summary.stopCount += 1;
-        summary.minCost += place.minCost;
-        summary.maxCost += place.maxCost;
-        if (place.minCost === 0 && place.maxCost === 0) summary.freeAlwaysCount += 1;
-        if (place.costKind === 'free-day') summary.freeDayCount += 1;
-        if (place.costKind === 'tip') summary.tipCount += 1;
+        addPlaceToSummary(summary, place);
     }
 
     if (points.length === 0) return summary;
 
     const first = points[0];
     const last = points[points.length - 1];
-    if (hotel && first && last) {
-        const startLeg = getLeg(hotel, first);
-        const endLeg = getLeg(last, hotel);
-        summary.startLeg = startLeg;
-        summary.endLeg = endLeg;
-        if (startLeg.walkable) {
-            summary.walkKm += startLeg.routeKm;
-            summary.walkMin += startLeg.minutes;
-        }
-        if (endLeg.walkable) {
-            summary.walkKm += endLeg.routeKm;
-            summary.walkMin += endLeg.minutes;
-        }
-    }
-
-    for (let index = 1; index < points.length; index += 1) {
-        const from = points[index - 1];
-        const to = points[index];
-        if (!from || !to) continue;
-        const leg = getLeg(from, to);
-        summary.betweenLegs.push({ fromPlaceId: from.id, toPlaceId: to.id, leg });
-        if (leg.walkable) {
-            summary.walkKm += leg.routeKm;
-            summary.walkMin += leg.minutes;
-        } else {
-            summary.transitHops += 1;
-        }
-    }
+    if (hotel && first && last) addHotelLegs(summary, hotel, first, last);
+    addBetweenLegs(summary, points);
 
     return summary;
 }

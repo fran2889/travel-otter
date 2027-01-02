@@ -35,6 +35,211 @@ interface HotelDialogProps {
     onPickOnMap: () => void;
 }
 
+function hasVisibleSearchResults(listOpen: boolean, searching: boolean, resultCount: number): boolean {
+    return listOpen && !searching && resultCount > 0;
+}
+
+function activeResultId(showResults: boolean, activeSuggestion: number): string | undefined {
+    return showResults && activeSuggestion >= 0 ? `hotel-result-${activeSuggestion}` : undefined;
+}
+
+function OfflineHotelNote({ online }: { online: boolean }) {
+    if (online) return null;
+    return (
+        <p className="hotel-offline-note" role="status">
+            <WifiOff size={15} aria-hidden="true" />
+            <span>
+                You’re offline — address lookup needs a connection. You can still pick a spot on the map; it will save
+                the coordinates so you can rename the hotel in Trip.
+            </span>
+        </p>
+    );
+}
+
+interface PinnedHotelCardProps {
+    hotel: Hotel | null;
+    hotelName: string;
+    nameError: string | null;
+    onRemove: () => void;
+    onRename: (event: FormEvent<HTMLFormElement>) => void;
+    onNameChange: (value: string) => void;
+}
+
+function PinnedHotelCard({ hotel, hotelName, nameError, onRemove, onRename, onNameChange }: PinnedHotelCardProps) {
+    if (!hotel) return null;
+    return (
+        <div className="hotel-current">
+            <div className="hotel-current__top">
+                <div className="hotel-current__text">
+                    <span className="eyebrow">Currently pinned</span>
+                    <strong>{hotel.name}</strong>
+                    <small>{hotel.address}</small>
+                </div>
+                <button type="button" className="btn btn--ghost btn--sm btn--danger" onClick={onRemove}>
+                    Remove
+                </button>
+            </div>
+            <form className="hotel-rename" onSubmit={onRename} noValidate>
+                <label className="field-label" htmlFor="hotel-rename-input">
+                    Hotel name
+                </label>
+                <div className="hotel-rename__row">
+                    <input
+                        id="hotel-rename-input"
+                        className="text-input"
+                        type="text"
+                        value={hotelName}
+                        onChange={event => onNameChange(event.target.value)}
+                        maxLength={120}
+                        autoComplete="off"
+                        aria-invalid={Boolean(nameError)}
+                        aria-describedby={nameError ? 'hotel-rename-error' : undefined}
+                    />
+                    <button
+                        type="submit"
+                        className="btn btn--secondary btn--sm"
+                        disabled={hotelName.trim() === hotel.name}
+                    >
+                        Save name
+                    </button>
+                </div>
+                {nameError ? (
+                    <p className="field-error" id="hotel-rename-error">
+                        {nameError}
+                    </p>
+                ) : null}
+            </form>
+        </div>
+    );
+}
+
+function SearchSubmitButton({ searching }: { searching: boolean }) {
+    return (
+        <button type="submit" className="btn btn--primary" disabled={searching}>
+            {searching ? (
+                <LoaderCircle size={17} className="spin" aria-hidden="true" />
+            ) : (
+                <Search size={16} aria-hidden="true" />
+            )}
+            {searching ? 'Searching' : 'Search'}
+        </button>
+    );
+}
+
+function HotelSearchStatus({ searching, cityName }: { searching: boolean; cityName: string }) {
+    if (!searching) return null;
+    return (
+        <p className="hotel-status" role="status">
+            <LoaderCircle size={16} className="spin" aria-hidden="true" />
+            Searching {cityName}…
+        </p>
+    );
+}
+
+interface HotelSearchErrorProps {
+    searchError: string | null;
+    canRetry: boolean;
+    onRetry: () => void;
+}
+
+function HotelSearchError({ searchError, canRetry, onRetry }: HotelSearchErrorProps) {
+    if (!searchError) return null;
+    return (
+        <div className="form-error hotel-error" role="alert">
+            <AlertCircle size={16} aria-hidden="true" />
+            <span className="hotel-error__text">{searchError}</span>
+            {canRetry ? (
+                <button type="button" className="btn btn--ghost btn--sm hotel-error__retry" onClick={onRetry}>
+                    <RefreshCw size={14} aria-hidden="true" />
+                    Try again
+                </button>
+            ) : null}
+        </div>
+    );
+}
+
+interface HotelNoResultsProps {
+    searched: boolean;
+    searching: boolean;
+    searchError: string | null;
+    resultCount: number;
+    cityName: string;
+}
+
+function HotelNoResults({ searched, searching, searchError, resultCount, cityName }: HotelNoResultsProps) {
+    if (!searched || searching || searchError || resultCount > 0) return null;
+    return (
+        <p className="hotel-empty" role="status">
+            No matches inside {cityName}. Try a street address, or pick the spot on the map instead.
+        </p>
+    );
+}
+
+interface HotelResultListProps {
+    showResults: boolean;
+    results: GeocodeResult[];
+    activeSuggestion: number;
+    onActiveIndexChange: (index: number) => void;
+    onSelect: (result: GeocodeResult) => void;
+}
+
+function HotelResultList({
+    showResults,
+    results,
+    activeSuggestion,
+    onActiveIndexChange,
+    onSelect,
+}: HotelResultListProps) {
+    if (!showResults) return null;
+    return (
+        <ComboboxListbox
+            id="hotel-search-listbox"
+            label="Search results"
+            className="hotel-results"
+            optionClassName="hotel-result"
+            options={results}
+            activeIndex={activeSuggestion}
+            getOptionId={(_result, index) => `hotel-result-${index}`}
+            getOptionKey={(result, index) => `${result.lat}-${result.lng}-${index}`}
+            onActiveIndexChange={onActiveIndexChange}
+            onSelect={onSelect}
+            renderOption={result => (
+                <>
+                    <MapPin size={18} aria-hidden="true" />
+                    <span className="hotel-result__text">
+                        <strong>{result.name}</strong>
+                        <small>{result.address}</small>
+                    </span>
+                    <span className="hotel-result__use">Use</span>
+                </>
+            )}
+        />
+    );
+}
+
+function HotelGeoError({ geoError }: { geoError: string | null }) {
+    if (!geoError) return null;
+    return (
+        <p className="form-error" role="alert">
+            <AlertCircle size={16} aria-hidden="true" />
+            {geoError}
+        </p>
+    );
+}
+
+function LocateButton({ locating, onClick }: { locating: boolean; onClick: () => void }) {
+    return (
+        <button type="button" className="btn btn--secondary" onClick={onClick} disabled={locating}>
+            {locating ? (
+                <LoaderCircle size={16} className="spin" aria-hidden="true" />
+            ) : (
+                <LocateFixed size={16} aria-hidden="true" />
+            )}
+            {locating ? 'Locating…' : 'Use my location'}
+        </button>
+    );
+}
+
 export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMap }: HotelDialogProps) {
     const city = useCity();
     const online = useOnlineStatus();
@@ -152,7 +357,7 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
         });
     };
 
-    const showResults = listOpen && !searching && results.length > 0;
+    const showResults = hasVisibleSearchResults(listOpen, searching, results.length);
 
     const handleSearchKeyDown = useListboxNavigation({
         items: results,
@@ -174,6 +379,11 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
         }
         if (trimmed === hotel.name) return;
         onSave({ ...hotel, name: trimmed.slice(0, 120) });
+    };
+
+    const handleNameChange = (value: string) => {
+        setHotelName(value);
+        if (nameError) setNameError(null);
     };
 
     const handleLocate = () => {
@@ -232,63 +442,16 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                 use it to estimate walking distances — nothing leaves this device.
             </p>
 
-            {!online ? (
-                <p className="hotel-offline-note" role="status">
-                    <WifiOff size={15} aria-hidden="true" />
-                    <span>
-                        You’re offline — address lookup needs a connection. You can still pick a spot on the map; it
-                        will save the coordinates so you can rename the hotel in Trip.
-                    </span>
-                </p>
-            ) : null}
+            <OfflineHotelNote online={online} />
 
-            {hotel ? (
-                <div className="hotel-current">
-                    <div className="hotel-current__top">
-                        <div className="hotel-current__text">
-                            <span className="eyebrow">Currently pinned</span>
-                            <strong>{hotel.name}</strong>
-                            <small>{hotel.address}</small>
-                        </div>
-                        <button type="button" className="btn btn--ghost btn--sm btn--danger" onClick={onRemove}>
-                            Remove
-                        </button>
-                    </div>
-                    <form className="hotel-rename" onSubmit={handleRename} noValidate>
-                        <label className="field-label" htmlFor="hotel-rename-input">
-                            Hotel name
-                        </label>
-                        <div className="hotel-rename__row">
-                            <input
-                                id="hotel-rename-input"
-                                className="text-input"
-                                type="text"
-                                value={hotelName}
-                                onChange={event => {
-                                    setHotelName(event.target.value);
-                                    if (nameError) setNameError(null);
-                                }}
-                                maxLength={120}
-                                autoComplete="off"
-                                aria-invalid={Boolean(nameError)}
-                                aria-describedby={nameError ? 'hotel-rename-error' : undefined}
-                            />
-                            <button
-                                type="submit"
-                                className="btn btn--secondary btn--sm"
-                                disabled={hotelName.trim() === hotel.name}
-                            >
-                                Save name
-                            </button>
-                        </div>
-                        {nameError ? (
-                            <p className="field-error" id="hotel-rename-error">
-                                {nameError}
-                            </p>
-                        ) : null}
-                    </form>
-                </div>
-            ) : null}
+            <PinnedHotelCard
+                hotel={hotel}
+                hotelName={hotelName}
+                nameError={nameError}
+                onRemove={onRemove}
+                onRename={handleRename}
+                onNameChange={handleNameChange}
+            />
 
             <form
                 className="hotel-search"
@@ -317,19 +480,10 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
                             aria-expanded={showResults}
                             aria-controls={showResults ? 'hotel-search-listbox' : undefined}
                             aria-autocomplete="list"
-                            aria-activedescendant={
-                                showResults && activeSuggestion >= 0 ? `hotel-result-${activeSuggestion}` : undefined
-                            }
+                            aria-activedescendant={activeResultId(showResults, activeSuggestion)}
                         />
                     </div>
-                    <button type="submit" className="btn btn--primary" disabled={searching}>
-                        {searching ? (
-                            <LoaderCircle size={17} className="spin" aria-hidden="true" />
-                        ) : (
-                            <Search size={16} aria-hidden="true" />
-                        )}
-                        {searching ? 'Searching' : 'Search'}
-                    </button>
+                    <SearchSubmitButton searching={searching} />
                 </div>
             </form>
 
@@ -349,78 +503,28 @@ export function HotelDialog({ open, hotel, onClose, onSave, onRemove, onPickOnMa
             </div>
 
             <div className="hotel-results-region" aria-live="polite">
-                {searching ? (
-                    <p className="hotel-status" role="status">
-                        <LoaderCircle size={16} className="spin" aria-hidden="true" />
-                        Searching {city.name}…
-                    </p>
-                ) : null}
-
-                {searchError ? (
-                    <div className="form-error hotel-error" role="alert">
-                        <AlertCircle size={16} aria-hidden="true" />
-                        <span className="hotel-error__text">{searchError}</span>
-                        {canRetry ? (
-                            <button
-                                type="button"
-                                className="btn btn--ghost btn--sm hotel-error__retry"
-                                onClick={() => void runSearch(query)}
-                            >
-                                <RefreshCw size={14} aria-hidden="true" />
-                                Try again
-                            </button>
-                        ) : null}
-                    </div>
-                ) : null}
-
-                {searched && !searching && !searchError && results.length === 0 ? (
-                    <p className="hotel-empty" role="status">
-                        No matches inside {city.name}. Try a street address, or pick the spot on the map instead.
-                    </p>
-                ) : null}
-
-                {showResults ? (
-                    <ComboboxListbox
-                        id="hotel-search-listbox"
-                        label="Search results"
-                        className="hotel-results"
-                        optionClassName="hotel-result"
-                        options={results}
-                        activeIndex={activeSuggestion}
-                        getOptionId={(_result, index) => `hotel-result-${index}`}
-                        getOptionKey={(result, index) => `${result.lat}-${result.lng}-${index}`}
-                        onActiveIndexChange={setActiveSuggestion}
-                        onSelect={chooseResult}
-                        renderOption={result => (
-                            <>
-                                <MapPin size={18} aria-hidden="true" />
-                                <span className="hotel-result__text">
-                                    <strong>{result.name}</strong>
-                                    <small>{result.address}</small>
-                                </span>
-                                <span className="hotel-result__use">Use</span>
-                            </>
-                        )}
-                    />
-                ) : null}
+                <HotelSearchStatus searching={searching} cityName={city.name} />
+                <HotelSearchError searchError={searchError} canRetry={canRetry} onRetry={() => void runSearch(query)} />
+                <HotelNoResults
+                    searched={searched}
+                    searching={searching}
+                    searchError={searchError}
+                    resultCount={results.length}
+                    cityName={city.name}
+                />
+                <HotelResultList
+                    showResults={showResults}
+                    results={results}
+                    activeSuggestion={activeSuggestion}
+                    onActiveIndexChange={setActiveSuggestion}
+                    onSelect={chooseResult}
+                />
             </div>
 
-            {geoError ? (
-                <p className="form-error" role="alert">
-                    <AlertCircle size={16} aria-hidden="true" />
-                    {geoError}
-                </p>
-            ) : null}
+            <HotelGeoError geoError={geoError} />
 
             <div className="hotel-alt">
-                <button type="button" className="btn btn--secondary" onClick={handleLocate} disabled={locating}>
-                    {locating ? (
-                        <LoaderCircle size={16} className="spin" aria-hidden="true" />
-                    ) : (
-                        <LocateFixed size={16} aria-hidden="true" />
-                    )}
-                    {locating ? 'Locating…' : 'Use my location'}
-                </button>
+                <LocateButton locating={locating} onClick={handleLocate} />
                 <button type="button" className="btn btn--secondary" onClick={onPickOnMap}>
                     <Crosshair size={16} aria-hidden="true" />
                     Pick on map

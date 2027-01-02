@@ -70,20 +70,27 @@ export function writeStore(key: string, value: unknown): boolean {
     }
 }
 
+function isValidLatitude(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= -90 && value <= 90;
+}
+
+function isValidLongitude(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= -180 && value <= 180;
+}
+
 export function sanitizeHotel(value: unknown): Hotel | null {
     if (typeof value !== 'object' || value === null) return null;
     const candidate = value as Partial<Hotel>;
     if (typeof candidate.name !== 'string' || candidate.name.trim() === '') return null;
     if (typeof candidate.address !== 'string') return null;
-    if (typeof candidate.lat !== 'number' || !Number.isFinite(candidate.lat)) return null;
-    if (typeof candidate.lng !== 'number' || !Number.isFinite(candidate.lng)) return null;
-    if (candidate.lat < -90 || candidate.lat > 90 || candidate.lng < -180 || candidate.lng > 180) {
-        return null;
-    }
+    const lat = candidate.lat;
+    if (!isValidLatitude(lat)) return null;
+    const lng = candidate.lng;
+    if (!isValidLongitude(lng)) return null;
     return {
         name: candidate.name.slice(0, 120),
         address: candidate.address.slice(0, 240),
-        lat: candidate.lat,
-        lng: candidate.lng,
+        lat,
+        lng,
     };
 }

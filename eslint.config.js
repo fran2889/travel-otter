@@ -14,9 +14,8 @@ const commonRules = {
     'no-var': 'error',
     eqeqeq: 'error',
     'no-console': ['error', { allow: ['debug', 'info', 'warn', 'error', 'log'] }],
-    // Temporary: target is 10 everywhere; see #50.
-    complexity: ['error', 30],
-    'sonarjs/cognitive-complexity': ['error', 30],
+    complexity: ['error', 10],
+    'sonarjs/cognitive-complexity': ['error', 10],
     'default-param-last': 'error',
     'no-nested-ternary': 'error',
     'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
@@ -128,15 +127,6 @@ export default [
             'unused-imports': eslintPluginUnusedImports,
         },
         rules: typescriptRules,
-    },
-    // 2.4. React components and pages may exceed the logic-module complexity budget.
-    // Temporary exemption; target is 10 everywhere with this block removed; see #50.
-    {
-        files: ['src/**/*.tsx'],
-        rules: {
-            complexity: 'off',
-            'sonarjs/cognitive-complexity': 'off',
-        },
     },
     // 2.5. Relax some rules in test files (non-null-assertion and narrowing assertions for mocks, promise-returning)
     {

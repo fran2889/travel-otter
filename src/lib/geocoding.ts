@@ -47,14 +47,22 @@ function parseCoordinate(value: string): number | null {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+function trimmedNonEmpty(value: unknown): string | undefined {
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+function addressFallbackName(address: Record<string, string>): string | undefined {
+    return trimmedNonEmpty(
+        address.hotel ?? address.tourism ?? address.building ?? address.amenity ?? address.shop ?? address.road
+    );
+}
+
 function pickName(item: NominatimPlace, lat: number, lng: number, fallback: string): string {
-    const named = item.namedetails?.name ?? item.name;
-    if (typeof named === 'string' && named.trim() !== '') return named.trim();
-    const address = item.address ?? {};
-    const addressName =
-        address.hotel ?? address.tourism ?? address.building ?? address.amenity ?? address.shop ?? address.road;
-    if (addressName && addressName.trim() !== '') return addressName.trim();
-    const firstPart = item.display_name?.split(',')[0]?.trim();
+    const named = trimmedNonEmpty(item.namedetails?.name ?? item.name);
+    if (named) return named;
+    const addressName = addressFallbackName(item.address ?? {});
+    if (addressName) return addressName;
+    const firstPart = trimmedNonEmpty(item.display_name?.split(',')[0]);
     if (firstPart) return firstPart;
     return `${fallback} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 }

@@ -88,6 +88,141 @@ function normalizeToastActions(action: ToastAction | ToastAction[]): ToastAction
     return Array.isArray(action) ? action : [action];
 }
 
+function findPlaceById(placesById: Record<string, Place>, placeId: string | null): Place | undefined {
+    return placeId ? placesById[placeId] : undefined;
+}
+
+function findFlightById(flights: Flight[], flightId: string | null): Flight | null {
+    if (!flightId) return null;
+    return flights.find(flight => flight.id === flightId) ?? null;
+}
+
+function toastIdentity(toast: ToastMessage | null): number | string {
+    return toast ? toast.id : 'dismissed';
+}
+
+interface DetailDialogOverlayProps {
+    place: Place | undefined;
+    favourites: string[];
+    schedule: ScheduleEntry[];
+    tripDates: TripDates | null;
+    hotel: Hotel | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    onClose: () => void;
+    onToggleFavourite: (placeId: string) => void;
+    onQuickAdd: (placeId: string) => void;
+    onSchedule: (placeId: string) => void;
+    onShowOnMap: (placeId: string) => void;
+}
+
+function DetailDialogOverlay({
+    place,
+    favourites,
+    schedule,
+    tripDates,
+    hotel,
+    currency,
+    exchangeRate,
+    onClose,
+    onToggleFavourite,
+    onQuickAdd,
+    onSchedule,
+    onShowOnMap,
+}: DetailDialogOverlayProps) {
+    if (!place) return null;
+    return (
+        <PlaceDetailDialog
+            key={place.id}
+            place={place}
+            isFavourite={favourites.includes(place.id)}
+            scheduleEntry={schedule.find(entry => entry.placeId === place.id) ?? null}
+            tripDates={tripDates}
+            hotel={hotel}
+            currency={currency}
+            exchangeRate={exchangeRate}
+            onClose={onClose}
+            onToggleFavourite={onToggleFavourite}
+            onQuickAdd={onQuickAdd}
+            onSchedule={onSchedule}
+            onShowOnMap={onShowOnMap}
+        />
+    );
+}
+
+interface ScheduleDialogOverlayProps {
+    place: Place | undefined;
+    schedule: ScheduleEntry[];
+    tripDates: TripDates | null;
+    currency: Currency;
+    exchangeRate: ExchangeRate;
+    onClose: () => void;
+    onSave: (placeId: string, day: DayId, time: string) => void;
+    onRemoveEntry: (entryId: string) => void;
+}
+
+function ScheduleDialogOverlay({
+    place,
+    schedule,
+    tripDates,
+    currency,
+    exchangeRate,
+    onClose,
+    onSave,
+    onRemoveEntry,
+}: ScheduleDialogOverlayProps) {
+    if (!place) return null;
+    const entry = schedule.find(item => item.placeId === place.id) ?? null;
+    return (
+        <ScheduleDialog
+            key={`${place.id}-${entry?.id ?? 'new'}`}
+            place={place}
+            existingEntry={entry}
+            allEntries={schedule}
+            tripDates={tripDates}
+            currency={currency}
+            exchangeRate={exchangeRate}
+            onClose={onClose}
+            onSave={(day, time) => onSave(place.id, day, time)}
+            onRemove={() => {
+                if (entry) onRemoveEntry(entry.id);
+            }}
+        />
+    );
+}
+
+interface FlightDialogOverlayProps {
+    flightDialog: { direction: FlightDirection; flightId: string | null } | null;
+    flights: Flight[];
+    tripDates: TripDates | null;
+    onClose: () => void;
+    onSave: (draft: FlightDraft, flightId?: string) => void;
+    onDelete: (flightId: string) => void;
+}
+
+function FlightDialogOverlay({
+    flightDialog,
+    flights,
+    tripDates,
+    onClose,
+    onSave,
+    onDelete,
+}: FlightDialogOverlayProps) {
+    if (!flightDialog) return null;
+    const editingFlight = flightDialog.flightId ? findFlightById(flights, flightDialog.flightId) : null;
+    return (
+        <FlightDialog
+            key={`${flightDialog.flightId ?? 'new'}-${flightDialog.direction}`}
+            initialDirection={flightDialog.direction}
+            tripDates={tripDates}
+            flight={editingFlight}
+            onClose={onClose}
+            onSave={onSave}
+            onDelete={onDelete}
+        />
+    );
+}
+
 function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const city = useCity();
     const keys = cityStorageKeys(city.id);
@@ -135,7 +270,7 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
     const toastCounter = useRef(0);
     const pickSessionRef = useRef(0);
     const firstTabRef = useRef(tab);
-    const detailPlace = detailPlaceId ? city.placesById[detailPlaceId] : undefined;
+    const detailPlace = findPlaceById(city.placesById, detailPlaceId);
 
     const showToast = useCallback((text: string, action?: ToastAction | ToastAction[], options?: ToastOptions) => {
         const actions = action === undefined ? undefined : normalizeToastActions(action);
@@ -532,13 +667,8 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
         [navigate]
     );
 
-    const scheduleTarget = scheduleTargetId ? city.placesById[scheduleTargetId] : undefined;
-    const scheduleTargetEntry = scheduleTarget
-        ? (schedule.find(entry => entry.placeId === scheduleTarget.id) ?? null)
-        : null;
-    const editingFlight = flightDialog?.flightId
-        ? (flights.find(flight => flight.id === flightDialog.flightId) ?? null)
-        : null;
+    const scheduleTarget = findPlaceById(city.placesById, scheduleTargetId);
+    const toastKey = toastIdentity(toast);
 
     const skipToContent = (event: MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault();
@@ -704,40 +834,31 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 </div>
             </footer>
 
-            {detailPlace ? (
-                <PlaceDetailDialog
-                    key={detailPlace.id}
-                    place={detailPlace}
-                    isFavourite={favourites.includes(detailPlace.id)}
-                    scheduleEntry={schedule.find(entry => entry.placeId === detailPlace.id) ?? null}
-                    tripDates={tripDates}
-                    hotel={hotel}
-                    currency={currency}
-                    exchangeRate={exchangeRate}
-                    onClose={closeDetails}
-                    onToggleFavourite={toggleFavourite}
-                    onQuickAdd={quickAddPlace}
-                    onSchedule={openSchedule}
-                    onShowOnMap={showOnMap}
-                />
-            ) : null}
+            <DetailDialogOverlay
+                place={detailPlace}
+                favourites={favourites}
+                schedule={schedule}
+                tripDates={tripDates}
+                hotel={hotel}
+                currency={currency}
+                exchangeRate={exchangeRate}
+                onClose={closeDetails}
+                onToggleFavourite={toggleFavourite}
+                onQuickAdd={quickAddPlace}
+                onSchedule={openSchedule}
+                onShowOnMap={showOnMap}
+            />
 
-            {scheduleTarget ? (
-                <ScheduleDialog
-                    key={`${scheduleTarget.id}-${scheduleTargetEntry?.id ?? 'new'}`}
-                    place={scheduleTarget}
-                    existingEntry={scheduleTargetEntry}
-                    allEntries={schedule}
-                    tripDates={tripDates}
-                    currency={currency}
-                    exchangeRate={exchangeRate}
-                    onClose={() => setScheduleTargetId(null)}
-                    onSave={(day, time) => saveSchedule(scheduleTarget.id, day, time)}
-                    onRemove={() => {
-                        if (scheduleTargetEntry) removeEntry(scheduleTargetEntry.id);
-                    }}
-                />
-            ) : null}
+            <ScheduleDialogOverlay
+                place={scheduleTarget}
+                schedule={schedule}
+                tripDates={tripDates}
+                currency={currency}
+                exchangeRate={exchangeRate}
+                onClose={() => setScheduleTargetId(null)}
+                onSave={saveSchedule}
+                onRemoveEntry={removeEntry}
+            />
 
             <HotelDialog
                 open={hotelDialogOpen}
@@ -756,19 +877,16 @@ function GuideApp({ tab, navigate, cityMetas, onSelectCity }: GuideAppProps) {
                 onClear={clearTripDates}
             />
 
-            {flightDialog ? (
-                <FlightDialog
-                    key={`${flightDialog.flightId ?? 'new'}-${flightDialog.direction}`}
-                    initialDirection={flightDialog.direction}
-                    tripDates={tripDates}
-                    flight={editingFlight}
-                    onClose={closeFlightDialog}
-                    onSave={saveFlight}
-                    onDelete={removeFlight}
-                />
-            ) : null}
+            <FlightDialogOverlay
+                flightDialog={flightDialog}
+                flights={flights}
+                tripDates={tripDates}
+                onClose={closeFlightDialog}
+                onSave={saveFlight}
+                onDelete={removeFlight}
+            />
 
-            <Toast key={toast?.id ?? 'dismissed'} toast={toast} onDismiss={dismissToast} />
+            <Toast key={toastKey} toast={toast} onDismiss={dismissToast} />
         </div>
     );
 }

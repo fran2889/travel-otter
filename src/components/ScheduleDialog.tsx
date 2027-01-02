@@ -7,6 +7,7 @@ import { AlertTriangle, CalendarCheck, Clock, MapPin, Plus, Trash2, X } from 'lu
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import { useCity } from '../cities/CityContext';
+import type { City } from '../cities/types';
 import { CATEGORY_META, categoryStyle } from '../lib/categories';
 import { convertMoneyText } from '../lib/currency';
 import { formatDayDate, getDayDate, getDayIds, MAX_TRIP_DAYS } from '../lib/dates';
@@ -52,6 +53,335 @@ function dayAdviceLabel(status: DateAdviceStatus): string | null {
     }
 }
 
+function initialScheduleState(
+    existingEntry: ScheduleEntry | null,
+    suggested: { day: DayId; time: string }
+): { day: DayId; time: string } {
+    return {
+        day: existingEntry?.day ?? suggested.day,
+        time: existingEntry?.time ?? suggested.time,
+    };
+}
+
+function combineDayOptions(existingEntry: ScheduleEntry | null, baseDays: DayId[], extraDays: DayId[]): DayId[] {
+    const combined = Array.from(new Set([...baseDays, ...extraDays])).sort((a, b) => a - b);
+    if (!existingEntry || combined.includes(existingEntry.day)) return combined;
+    return [...combined, existingEntry.day].sort((a, b) => a - b);
+}
+
+function canAddExtraDay(tripDates: TripDates | null, nextDayToAdd: number): boolean {
+    return !tripDates && nextDayToAdd <= MAX_TRIP_DAYS;
+}
+
+function getSubmitLabel(existingEntry: ScheduleEntry | null, hasConflicts: boolean): string {
+    if (hasConflicts) return 'Save anyway';
+    if (existingEntry) return 'Save changes';
+    return 'Add to plan';
+}
+
+interface PreviewScheduleEntryInput {
+    existingEntry: ScheduleEntry | null;
+    place: Place;
+    day: DayId;
+    valid: boolean;
+    time: string;
+}
+
+function previewScheduleEntry({ existingEntry, place, day, valid, time }: PreviewScheduleEntryInput): ScheduleEntry {
+    return {
+        id: existingEntry?.id ?? 'preview',
+        placeId: place.id,
+        day,
+        time: valid ? time : DEFAULT_START_TIME,
+    };
+}
+
+interface DayOptionProps {
+    option: DayId;
+    selected: boolean;
+    tripDates: TripDates | null;
+    count: number;
+    place: Place;
+    city: City;
+    onSelect: (day: DayId) => void;
+}
+
+function DayOption({ option, selected, tripDates, count, place, city, onSelect }: DayOptionProps) {
+    const optionDate = getDayDate(tripDates, option);
+    const outsideTrip = Boolean(tripDates && optionDate === null);
+    const optionAdvice = getPlaceDateStatus(place, optionDate);
+    const adviceLabel = dayAdviceLabel(optionAdvice.status);
+    const stopCount = pluralize(count, 'stop', 'stops');
+    let optionDetail = `${city.getDayMeta(option).title} · ${stopCount}`;
+    if (optionDate) {
+        optionDetail = `Day ${option} · ${stopCount}`;
+    } else if (outsideTrip) {
+        optionDetail = `Outside trip dates · ${stopCount}`;
+    }
+    return (
+        <label className="segmented__option">
+            <input
+                type="radio"
+                name="schedule-day"
+                value={option}
+                checked={selected}
+                onChange={() => onSelect(option)}
+            />
+            <span className="segmented__box">
+                <strong>{optionDate ? formatDayDate(optionDate) : `Day ${option}`}</strong>
+                <small>{optionDetail}</small>
+                {adviceLabel ? (
+                    <small
+                        className={`segmented__advice segmented__advice--${optionAdvice.status}`}
+                        title={optionAdvice.messages.join(' ')}
+                    >
+                        {adviceLabel}
+                    </small>
+                ) : null}
+            </span>
+        </label>
+    );
+}
+
+interface ScheduleDayPickerProps {
+    tripDates: TripDates | null;
+    dayOptions: DayId[];
+    day: DayId;
+    counts: Record<number, number>;
+    place: Place;
+    city: City;
+    canAddAnotherDay: boolean;
+    nextDayToAdd: number;
+    onDayChange: (day: DayId) => void;
+    onAddAnotherDay: () => void;
+}
+
+function ScheduleDayPicker({
+    tripDates,
+    dayOptions,
+    day,
+    counts,
+    place,
+    city,
+    canAddAnotherDay,
+    nextDayToAdd,
+    onDayChange,
+    onAddAnotherDay,
+}: ScheduleDayPickerProps) {
+    const [daysScrollable, setDaysScrollable] = useState(false);
+    const daysRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const picker = daysRef.current;
+        if (!picker) return undefined;
+        const update = () => setDaysScrollable(picker.scrollHeight > picker.clientHeight + 1);
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(picker);
+        return () => observer.disconnect();
+    }, [dayOptions.length]);
+
+    return (
+        <fieldset className="field-group">
+            <legend className="field-label">{tripDates ? 'Which date?' : 'Which day?'}</legend>
+            <div ref={daysRef} className="segmented segmented--days">
+                {dayOptions.map(option => (
+                    <DayOption
+                        key={option}
+                        option={option}
+                        selected={day === option}
+                        tripDates={tripDates}
+                        count={counts[option] ?? 0}
+                        place={place}
+                        city={city}
+                        onSelect={onDayChange}
+                    />
+                ))}
+            </div>
+            {daysScrollable ? (
+                <p className="form-hint segmented-days-hint">
+                    Scroll to see all {pluralize(dayOptions.length, 'day', 'days')}.
+                </p>
+            ) : null}
+            {canAddAnotherDay ? (
+                <button type="button" className="btn btn--ghost btn--sm add-day-btn" onClick={onAddAnotherDay}>
+                    <Plus size={15} aria-hidden="true" />
+                    Add another day (Day {nextDayToAdd})
+                </button>
+            ) : null}
+        </fieldset>
+    );
+}
+
+interface SelectedDayStopsProps {
+    day: DayId;
+    selectedDate: string | null;
+    existingEntry: ScheduleEntry | null;
+    allEntries: ScheduleEntry[];
+    placesById: Record<string, Place>;
+}
+
+function SelectedDayStops({ day, selectedDate, existingEntry, allEntries, placesById }: SelectedDayStopsProps) {
+    const entries = entriesForDay(allEntries, day).filter(
+        entry => entry.id !== existingEntry?.id && Boolean(placesById[entry.placeId])
+    );
+    const label = selectedDate ? formatDayDate(selectedDate) : `Day ${day}`;
+    return (
+        <section className="schedule-day-stops" aria-labelledby="schedule-day-stops-title">
+            <h3 id="schedule-day-stops-title" className="schedule-day-stops__title">
+                {label} · {pluralize(entries.length, 'stop', 'stops')}
+            </h3>
+            {entries.length === 0 ? (
+                <p className="schedule-day-stops__empty">Nothing else planned for this day yet.</p>
+            ) : (
+                <ul className="schedule-day-stops__list">
+                    {entries.map(entry => {
+                        const stopPlace = placesById[entry.placeId];
+                        if (!stopPlace) return null;
+                        return (
+                            <li key={entry.id}>
+                                <span>{stopPlace.name}</span>
+                                <span>{formatTimeRange(entry, stopPlace)}</span>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function EventDateNote({ place, tripDates }: { place: Place; tripDates: TripDates | null }) {
+    if (!place.eventDate || tripDates) return null;
+    return (
+        <div className="date-advice date-advice--warning event-date-note" role="status">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <div>
+                <p>
+                    <strong>This event has a fixed calendar date.</strong>
+                </p>
+                <p>
+                    {place.eventDate} can’t be matched to a trip day until you set your dates. The day above is only a
+                    provisional choice — the stop stays on the day number you pick and won’t move automatically when you
+                    set trip dates.
+                </p>
+            </div>
+        </div>
+    );
+}
+
+function OutOfRangeNotice({ tripDates, selectedDate }: { tripDates: TripDates | null; selectedDate: string | null }) {
+    if (!tripDates || selectedDate !== null) return null;
+    return (
+        <div className="conflict-box" role="status">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <div>
+                <strong>This stop is outside your current trip dates.</strong>
+                <span>Pick a date inside the trip to move it back onto the plan.</span>
+            </div>
+        </div>
+    );
+}
+
+function DateAdviceBox({ advice }: { advice: ReturnType<typeof getPlaceDateStatus> }) {
+    if (advice.messages.length === 0) return null;
+    return (
+        <div className={`date-advice date-advice--${advice.status}`} role="status">
+            {advice.status === 'good' ? (
+                <CalendarCheck size={18} aria-hidden="true" />
+            ) : (
+                <AlertTriangle size={18} aria-hidden="true" />
+            )}
+            <div>
+                {advice.messages.map(message => (
+                    <p key={message}>{message}</p>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+interface ConflictBoxProps {
+    conflicts: ScheduleEntry[];
+    placesById: Record<string, Place>;
+    nextFreeTime: string | null;
+    onUseTime: (time: string) => void;
+}
+
+function ConflictBox({ conflicts, placesById, nextFreeTime, onUseTime }: ConflictBoxProps) {
+    if (conflicts.length === 0) return null;
+    const conflictLabel = conflicts.length === 1 ? 'another stop' : `${conflicts.length} other stops`;
+    return (
+        <div className="conflict-box" role="status">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <div>
+                <strong>This overlaps with {conflictLabel}.</strong>
+                <ul>
+                    {conflicts.map(conflict => {
+                        const conflictPlace = placesById[conflict.placeId];
+                        return (
+                            <li key={conflict.id}>
+                                {conflictPlace
+                                    ? `${conflictPlace.name}: ${formatTimeRange(conflict, conflictPlace)}`
+                                    : conflict.placeId}
+                            </li>
+                        );
+                    })}
+                </ul>
+                <span>You can still save it — or pick a time after the clash.</span>
+                {nextFreeTime ? (
+                    <button
+                        type="button"
+                        className="btn btn--secondary btn--sm conflict-box__action"
+                        onClick={() => onUseTime(nextFreeTime)}
+                    >
+                        <Clock size={14} aria-hidden="true" />
+                        Use {nextFreeTime} instead
+                    </button>
+                ) : null}
+            </div>
+        </div>
+    );
+}
+
+interface ScheduleTimeFieldProps {
+    valid: boolean;
+    place: Place;
+    range: string;
+    time: string;
+    onTimeChange: (time: string) => void;
+}
+
+function ScheduleTimeField({ valid, place, range, time, onTimeChange }: ScheduleTimeFieldProps) {
+    return (
+        <div className="field-group">
+            <label htmlFor="schedule-time" className="field-label">
+                Start time
+            </label>
+            <input
+                id="schedule-time"
+                className="text-input text-input--time"
+                type="time"
+                step={300}
+                value={time}
+                onChange={event => onTimeChange(event.target.value)}
+                aria-describedby="schedule-time-hint"
+                required
+            />
+            <p id="schedule-time-hint" className="form-hint">
+                {valid
+                    ? `Runs about ${formatDuration(place.durationMin)}: ${range}.`
+                    : 'Enter a start time in 24-hour format to continue.'}
+            </p>
+            {place.eventDate ? (
+                <p className="form-hint form-hint--event">
+                    Fixed date: {place.eventDate} · timetable {place.eventSchedule?.map(slot => slot.time).join(', ')}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
 export function ScheduleDialog({
     place,
     existingEntry,
@@ -65,17 +395,16 @@ export function ScheduleDialog({
 }: ScheduleDialogProps) {
     const city = useCity();
     const { placesById } = city;
+    const existingId = existingEntry?.id;
     const suggested = getSuggestedSlot(allEntries, tripDates, place, {
         placesById,
         fallbackDays: city.defaultDayCount,
-        ignoreId: existingEntry?.id,
+        ignoreId: existingId,
     });
-    const defaultDay = existingEntry?.day ?? suggested.day;
-    const [day, setDay] = useState<DayId>(defaultDay);
+    const initial = initialScheduleState(existingEntry, suggested);
+    const [day, setDay] = useState<DayId>(initial.day);
     const [extraDays, setExtraDays] = useState<DayId[]>([]);
-    const [daysScrollable, setDaysScrollable] = useState(false);
-    const daysRef = useRef<HTMLDivElement>(null);
-    const [time, setTime] = useState<string>(existingEntry?.time ?? suggested.time);
+    const [time, setTime] = useState<string>(initial.time);
 
     const meta = CATEGORY_META[place.category];
     const valid = isValidTime(time);
@@ -83,7 +412,7 @@ export function ScheduleDialog({
         ? findConflicts(
               allEntries,
               {
-                  id: existingEntry?.id,
+                  id: existingId,
                   placeId: place.id,
                   day,
                   time,
@@ -93,48 +422,22 @@ export function ScheduleDialog({
         : [];
     const nextFreeTime =
         conflicts.length > 0
-            ? findNextFreeTime(allEntries, { id: existingEntry?.id, placeId: place.id, day, time }, placesById)
+            ? findNextFreeTime(allEntries, { id: existingId, placeId: place.id, day, time }, placesById)
             : null;
 
     const counts = countEntriesByDay(allEntries);
     const baseDays = getDayIds(tripDates, allEntries, city.defaultDayCount);
-    const combinedDays = Array.from(new Set([...baseDays, ...extraDays])).sort((a, b) => a - b);
-    const dayOptions =
-        existingEntry && !combinedDays.includes(existingEntry.day)
-            ? [...combinedDays, existingEntry.day].sort((a, b) => a - b)
-            : combinedDays;
+    const dayOptions = combineDayOptions(existingEntry, baseDays, extraDays);
     const nextDayToAdd = Math.max(...dayOptions, city.defaultDayCount) + 1;
-    const canAddAnotherDay = !tripDates && nextDayToAdd <= MAX_TRIP_DAYS;
-
-    useEffect(() => {
-        const picker = daysRef.current;
-        if (!picker) return undefined;
-        const update = () => setDaysScrollable(picker.scrollHeight > picker.clientHeight + 1);
-        update();
-        const observer = new ResizeObserver(update);
-        observer.observe(picker);
-        return () => observer.disconnect();
-    }, [dayOptions.length]);
+    const canAddAnotherDay = canAddExtraDay(tripDates, nextDayToAdd);
 
     const selectedDate = getDayDate(tripDates, day);
     const selectedAdvice = getPlaceDateStatus(place, selectedDate);
-    let submitLabel = 'Add to plan';
-    if (existingEntry) submitLabel = 'Save changes';
-    if (conflicts.length > 0) submitLabel = 'Save anyway';
-    const selectedOutOfRange = Boolean(tripDates && selectedDate === null);
-    const selectedDayEntries = entriesForDay(allEntries, day).filter(
-        entry => entry.id !== existingEntry?.id && Boolean(placesById[entry.placeId])
-    );
-    const selectedDayLabel = selectedDate ? formatDayDate(selectedDate) : `Day ${day}`;
+    const submitLabel = getSubmitLabel(existingEntry, conflicts.length > 0);
 
     const placeStyle = categoryStyle(meta);
 
-    const previewEntry: ScheduleEntry = {
-        id: existingEntry?.id ?? 'preview',
-        placeId: place.id,
-        day,
-        time: valid ? time : DEFAULT_START_TIME,
-    };
+    const previewEntry = previewScheduleEntry({ existingEntry, place, day, valid, time });
     const range = formatTimeRange(previewEntry, place);
 
     const handleDayChange = (nextDay: DayId) => {
@@ -182,184 +485,39 @@ export function ScheduleDialog({
             </div>
 
             <form onSubmit={handleSubmit} noValidate>
-                <fieldset className="field-group">
-                    <legend className="field-label">{tripDates ? 'Which date?' : 'Which day?'}</legend>
-                    <div ref={daysRef} className="segmented segmented--days">
-                        {dayOptions.map(option => {
-                            const optionDate = getDayDate(tripDates, option);
-                            const count = counts[option] ?? 0;
-                            const outsideTrip = Boolean(tripDates && optionDate === null);
-                            const optionAdvice = getPlaceDateStatus(place, optionDate);
-                            const adviceLabel = dayAdviceLabel(optionAdvice.status);
-                            const stopCount = pluralize(count, 'stop', 'stops');
-                            let optionDetail = `${city.getDayMeta(option).title} · ${stopCount}`;
-                            if (optionDate) {
-                                optionDetail = `Day ${option} · ${stopCount}`;
-                            } else if (outsideTrip) {
-                                optionDetail = `Outside trip dates · ${stopCount}`;
-                            }
-                            return (
-                                <label key={option} className="segmented__option">
-                                    <input
-                                        type="radio"
-                                        name="schedule-day"
-                                        value={option}
-                                        checked={day === option}
-                                        onChange={() => handleDayChange(option)}
-                                    />
-                                    <span className="segmented__box">
-                                        <strong>{optionDate ? formatDayDate(optionDate) : `Day ${option}`}</strong>
-                                        <small>{optionDetail}</small>
-                                        {adviceLabel ? (
-                                            <small
-                                                className={`segmented__advice segmented__advice--${optionAdvice.status}`}
-                                                title={optionAdvice.messages.join(' ')}
-                                            >
-                                                {adviceLabel}
-                                            </small>
-                                        ) : null}
-                                    </span>
-                                </label>
-                            );
-                        })}
-                    </div>
-                    {daysScrollable ? (
-                        <p className="form-hint segmented-days-hint">
-                            Scroll to see all {pluralize(dayOptions.length, 'day', 'days')}.
-                        </p>
-                    ) : null}
-                    {canAddAnotherDay ? (
-                        <button type="button" className="btn btn--ghost btn--sm add-day-btn" onClick={addAnotherDay}>
-                            <Plus size={15} aria-hidden="true" />
-                            Add another day (Day {nextDayToAdd})
-                        </button>
-                    ) : null}
-                </fieldset>
+                <ScheduleDayPicker
+                    tripDates={tripDates}
+                    dayOptions={dayOptions}
+                    day={day}
+                    counts={counts}
+                    place={place}
+                    city={city}
+                    canAddAnotherDay={canAddAnotherDay}
+                    nextDayToAdd={nextDayToAdd}
+                    onDayChange={handleDayChange}
+                    onAddAnotherDay={addAnotherDay}
+                />
 
-                <section className="schedule-day-stops" aria-labelledby="schedule-day-stops-title">
-                    <h3 id="schedule-day-stops-title" className="schedule-day-stops__title">
-                        {selectedDayLabel} · {pluralize(selectedDayEntries.length, 'stop', 'stops')}
-                    </h3>
-                    {selectedDayEntries.length === 0 ? (
-                        <p className="schedule-day-stops__empty">Nothing else planned for this day yet.</p>
-                    ) : (
-                        <ul className="schedule-day-stops__list">
-                            {selectedDayEntries.map(entry => {
-                                const stopPlace = placesById[entry.placeId];
-                                if (!stopPlace) return null;
-                                return (
-                                    <li key={entry.id}>
-                                        <span>{stopPlace.name}</span>
-                                        <span>{formatTimeRange(entry, stopPlace)}</span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </section>
+                <SelectedDayStops
+                    day={day}
+                    selectedDate={selectedDate}
+                    existingEntry={existingEntry}
+                    allEntries={allEntries}
+                    placesById={placesById}
+                />
 
-                {place.eventDate && !tripDates ? (
-                    <div className="date-advice date-advice--warning event-date-note" role="status">
-                        <AlertTriangle size={18} aria-hidden="true" />
-                        <div>
-                            <p>
-                                <strong>This event has a fixed calendar date.</strong>
-                            </p>
-                            <p>
-                                {place.eventDate} can’t be matched to a trip day until you set your dates. The day above
-                                is only a provisional choice — the stop stays on the day number you pick and won’t move
-                                automatically when you set trip dates.
-                            </p>
-                        </div>
-                    </div>
-                ) : null}
+                <EventDateNote place={place} tripDates={tripDates} />
 
-                <div className="field-group">
-                    <label htmlFor="schedule-time" className="field-label">
-                        Start time
-                    </label>
-                    <input
-                        id="schedule-time"
-                        className="text-input text-input--time"
-                        type="time"
-                        step={300}
-                        value={time}
-                        onChange={event => setTime(event.target.value)}
-                        aria-describedby="schedule-time-hint"
-                        required
-                    />
-                    <p id="schedule-time-hint" className="form-hint">
-                        {valid
-                            ? `Runs about ${formatDuration(place.durationMin)}: ${range}.`
-                            : 'Enter a start time in 24-hour format to continue.'}
-                    </p>
-                    {place.eventDate ? (
-                        <p className="form-hint form-hint--event">
-                            Fixed date: {place.eventDate} · timetable{' '}
-                            {place.eventSchedule?.map(slot => slot.time).join(', ')}
-                        </p>
-                    ) : null}
-                </div>
+                <ScheduleTimeField valid={valid} place={place} range={range} time={time} onTimeChange={setTime} />
 
-                {selectedOutOfRange ? (
-                    <div className="conflict-box" role="status">
-                        <AlertTriangle size={18} aria-hidden="true" />
-                        <div>
-                            <strong>This stop is outside your current trip dates.</strong>
-                            <span>Pick a date inside the trip to move it back onto the plan.</span>
-                        </div>
-                    </div>
-                ) : null}
-
-                {selectedAdvice.messages.length > 0 ? (
-                    <div className={`date-advice date-advice--${selectedAdvice.status}`} role="status">
-                        {selectedAdvice.status === 'good' ? (
-                            <CalendarCheck size={18} aria-hidden="true" />
-                        ) : (
-                            <AlertTriangle size={18} aria-hidden="true" />
-                        )}
-                        <div>
-                            {selectedAdvice.messages.map(message => (
-                                <p key={message}>{message}</p>
-                            ))}
-                        </div>
-                    </div>
-                ) : null}
-
-                {conflicts.length > 0 ? (
-                    <div className="conflict-box" role="status">
-                        <AlertTriangle size={18} aria-hidden="true" />
-                        <div>
-                            <strong>
-                                This overlaps with{' '}
-                                {conflicts.length === 1 ? 'another stop' : `${conflicts.length} other stops`}.
-                            </strong>
-                            <ul>
-                                {conflicts.map(conflict => {
-                                    const conflictPlace = placesById[conflict.placeId];
-                                    return (
-                                        <li key={conflict.id}>
-                                            {conflictPlace
-                                                ? `${conflictPlace.name}: ${formatTimeRange(conflict, conflictPlace)}`
-                                                : conflict.placeId}
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                            <span>You can still save it — or pick a time after the clash.</span>
-                            {nextFreeTime ? (
-                                <button
-                                    type="button"
-                                    className="btn btn--secondary btn--sm conflict-box__action"
-                                    onClick={() => setTime(nextFreeTime)}
-                                >
-                                    <Clock size={14} aria-hidden="true" />
-                                    Use {nextFreeTime} instead
-                                </button>
-                            ) : null}
-                        </div>
-                    </div>
-                ) : null}
+                <OutOfRangeNotice tripDates={tripDates} selectedDate={selectedDate} />
+                <DateAdviceBox advice={selectedAdvice} />
+                <ConflictBox
+                    conflicts={conflicts}
+                    placesById={placesById}
+                    nextFreeTime={nextFreeTime}
+                    onUseTime={setTime}
+                />
 
                 <div className="modal__footer">
                     {existingEntry ? (

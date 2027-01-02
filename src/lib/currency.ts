@@ -202,18 +202,31 @@ async function fetchJson(url: string, fetchImpl: FetchLike): Promise<unknown> {
     }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function isIsoDateString(value: unknown): value is string {
+    return typeof value === 'string' && isValidIsoDate(value);
+}
+
+function frankfurterRate(entry: Record<string, unknown>): number | null {
+    if (isPlausibleRate(entry.rate)) return entry.rate;
+    const rates = entry.rates;
+    if (!isRecord(rates) || !isPlausibleRate(rates.PLN)) return null;
+    return rates.PLN;
+}
+
 function parseNbp(payload: unknown): ExchangeRate | null {
-    if (typeof payload !== 'object' || payload === null || !('rates' in payload)) return null;
+    if (!isRecord(payload)) return null;
     const rates = payload.rates;
     if (!Array.isArray(rates) || rates.length === 0) return null;
     const first: unknown = rates[0];
-    if (typeof first !== 'object' || first === null) return null;
-    const mid = 'mid' in first ? first.mid : undefined;
-    const effectiveDate = 'effectiveDate' in first ? first.effectiveDate : undefined;
+    if (!isRecord(first)) return null;
+    const mid = first.mid;
     if (!isPlausibleRate(mid)) return null;
-    if (typeof effectiveDate !== 'string' || !isValidIsoDate(effectiveDate)) {
-        return null;
-    }
+    const effectiveDate = first.effectiveDate;
+    if (!isIsoDateString(effectiveDate)) return null;
     return {
         plnPerEur: mid,
         date: effectiveDate,
@@ -224,19 +237,14 @@ function parseNbp(payload: unknown): ExchangeRate | null {
 
 function parseFrankfurter(payload: unknown): ExchangeRate | null {
     // v2 shape: [{ date, base: "EUR", quote: "PLN", rate }]
-    const entry = Array.isArray(payload) ? payload[0] : payload;
-    if (typeof entry !== 'object' || entry === null) return null;
-    const date = 'date' in entry ? entry.date : undefined;
-    const quote = 'quote' in entry ? entry.quote : undefined;
-    const v2Rate = 'rate' in entry ? entry.rate : undefined;
-    const rates = 'rates' in entry ? entry.rates : undefined;
-    const v1Rate = typeof rates === 'object' && rates !== null && 'PLN' in rates ? rates.PLN : undefined;
-    let rate: number | null = null;
-    if (isPlausibleRate(v2Rate)) rate = v2Rate;
-    else if (isPlausibleRate(v1Rate)) rate = v1Rate;
+    const entry: unknown = Array.isArray(payload) ? payload[0] : payload;
+    if (!isRecord(entry)) return null;
+    const rate = frankfurterRate(entry);
     if (rate === null) return null;
+    const quote = entry.quote;
     if (quote !== undefined && quote !== 'PLN') return null;
-    if (typeof date !== 'string' || !isValidIsoDate(date)) return null;
+    const date = entry.date;
+    if (!isIsoDateString(date)) return null;
     return {
         plnPerEur: rate,
         date,
