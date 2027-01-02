@@ -1,4 +1,9 @@
 /**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+/**
  * Capture install-prompt screenshots for the PWA manifest.
  * Usage: npm run preview   (in one terminal)
  *        npm run screenshots

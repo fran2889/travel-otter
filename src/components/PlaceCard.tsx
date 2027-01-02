@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { CalendarCheck, Clock, MapPin, Navigation } from 'lucide-react';
 
 import { CATEGORY_META, categoryStyle } from '../lib/categories';

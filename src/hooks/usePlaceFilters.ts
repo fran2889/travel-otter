@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { useMemo } from 'react';
 
 import { countActiveFilters, DEFAULT_EXPLORE_FILTERS, filterPlaces } from '../lib/placeFilters';

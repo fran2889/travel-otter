@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { Currency, ExchangeRate, Place } from '../types';
 import { CATEGORY_LABELS } from './categories';
 import { convertMoneyText } from './currency';

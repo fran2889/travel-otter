@@ -230,13 +230,23 @@ export default [
         },
     },
     // 8. License header enforcement - src, scripts, and e2e (isolated block)
-    // Disabled until #53 migrates existing files: as a fixable rule, lint-staged's
-    // `eslint --fix` would otherwise replace leading documentation comments with headers.
     {
         files: ['{src,scripts,e2e}/**/*.{js,mjs,ts,tsx}'],
         plugins: { headers },
         rules: {
-            'headers/header-format': 'off',
+            'headers/header-format': [
+                'error',
+                {
+                    source: 'file',
+                    path: 'LICENSE_HEADER.template',
+                    patterns: {
+                        year: {
+                            pattern: String.raw`20\d{2}(?:-20\d{2})?`,
+                            defaultValue: new Date().getFullYear().toString(),
+                        },
+                    },
+                },
+            ],
         },
     },
 ];

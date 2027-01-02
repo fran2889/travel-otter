@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 const MODAL_ID_KEY = '__otterModalId';
 
 function isRecord(value: unknown): value is Record<string, unknown> {

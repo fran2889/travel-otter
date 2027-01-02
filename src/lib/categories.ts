@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { Building2, CalendarHeart, Landmark, type LucideIcon, Sparkles, Trees, UtensilsCrossed } from 'lucide-react';
 import type { CSSProperties } from 'react';
 

@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { DayId, Place, ScheduleEntry, TripDates } from '../types';
 import { dayForDate, getDayIds, MAX_TRIP_DAYS } from './dates';
 import { createId } from './id';

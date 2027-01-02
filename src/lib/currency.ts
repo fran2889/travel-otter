@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { Currency, ExchangeRate } from '../types';
 import { formatDayMonthYear, isValidIsoDate } from './dates';
 import { formatPln } from './format';

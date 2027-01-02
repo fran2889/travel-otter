@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { CalendarDays, Compass, Info, type LucideIcon, Luggage, Map as MapIcon } from 'lucide-react';
 
 interface TabDefinition {

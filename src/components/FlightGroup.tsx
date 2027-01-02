@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { CalendarDays, Clock, Info, Pencil, PlaneLanding, PlaneTakeoff, Plus, StickyNote, X } from 'lucide-react';
 
 import { useCity } from '../cities/CityContext';

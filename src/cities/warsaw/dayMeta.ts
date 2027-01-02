@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { DayMeta } from '../../types';
 
 export const DAY_META: Record<number, DayMeta> = {

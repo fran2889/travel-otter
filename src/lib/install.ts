@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { GLOBAL_STORAGE_KEYS, readStore, writeStore } from './storage';
 
 export interface BeforeInstallPromptEvent extends Event {

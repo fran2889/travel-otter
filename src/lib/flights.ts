@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { CityAirport } from '../cities/types';
 import type { Flight, FlightDirection, TripDates } from '../types';
 import { addDays, formatTripDateRange, isValidIsoDate, isValidTripDates } from './dates';

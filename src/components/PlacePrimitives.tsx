@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { CalendarCheck, CalendarDays, CalendarPlus, Clock, Heart, Pencil } from 'lucide-react';
 
 import type { CategoryMeta } from '../lib/categories';

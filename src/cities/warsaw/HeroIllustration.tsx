@@ -1,4 +1,9 @@
 /**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+/**
  * Hand-drawn vector scene: the Palace of Culture on the horizon, the rebuilt Royal Castle,
  * Old Town burgher houses and an otter bobbing in the Vistula. Vector = crisp offline at any size.
  */

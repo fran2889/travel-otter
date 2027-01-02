@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { Coordinates, DayId, Hotel, Place, ScheduleEntry } from '../types';
 import { formatKm, getLeg, type LegInfo } from './geo';
 import { entriesForDay } from './schedule';
