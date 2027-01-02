@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { defineCity } from '../defineCity';
 import type { City } from '../types';
 import { WARSAW_AIRPORTS } from './airports';

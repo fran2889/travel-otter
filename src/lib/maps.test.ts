@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { describe, expect, it } from 'vitest';
 
 import { detectMapPlatform, getPlaceMapLink } from './maps';

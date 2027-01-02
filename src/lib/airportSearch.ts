@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { EUROPEAN_AIRPORTS } from '../data/airports';
 import { normalizeSearchText } from './format';
 

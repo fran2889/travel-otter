@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { AirportArrival, CityEssentials, CitySource, FreeDayRow, InfoCard, Phrase, TicketRow } from '../types';
 
 export const TICKETS: TicketRow[] = [

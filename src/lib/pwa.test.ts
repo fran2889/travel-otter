@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { RegisterSWOptions } from 'virtual:pwa-register';
 import { registerSW } from 'virtual:pwa-register';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

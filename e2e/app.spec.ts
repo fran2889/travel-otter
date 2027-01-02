@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import AxeBuilder from '@axe-core/playwright';
 import { devices, expect, type Page, type Route, test } from '@playwright/test';
 

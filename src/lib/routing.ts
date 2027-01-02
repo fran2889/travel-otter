@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { DEFAULT_CITY_ID, isKnownCityId } from '../cities/registry';
 import type { TabId } from '../types';
 import { isTabId } from './tabs';

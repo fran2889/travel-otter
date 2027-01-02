@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 export function formatPln(amount: number): string {
     const rounded = Math.round(amount * 100) / 100;
     const text = Number.isInteger(rounded)

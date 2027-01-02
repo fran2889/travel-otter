@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { type Dispatch, type KeyboardEvent, type SetStateAction, useCallback } from 'react';
 
 interface UseListboxNavigationOptions<T> {

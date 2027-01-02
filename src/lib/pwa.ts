@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { registerSW } from 'virtual:pwa-register';
 
 /** Check for a new release hourly while the app stays open. */

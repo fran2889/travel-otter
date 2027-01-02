@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import type { TripDates, Weekday } from '../types';
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,3 +1,8 @@
+/**
+ * SPDX-FileCopyrightText: 2027 Fran
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
 import { Info, MapPin, TriangleAlert, WifiOff } from 'lucide-react';
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 
