@@ -60,7 +60,7 @@ function parseRequiredFlightFields(
     airports: CityAirport[]
 ): RequiredFlightFields | null {
     const id = item.id;
-    if (!isNonEmptyString(id)) return null;
+    if (typeof id !== 'string' || id === '') return null;
     const direction = item.direction;
     if (!isFlightDirection(direction)) return null;
     const flightNumber = item.flightNumber;

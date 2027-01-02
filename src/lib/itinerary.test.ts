@@ -129,13 +129,17 @@ describe('plan summaries', () => {
 
     it('describes distance from a hotel for cards and detail views', () => {
         expect(distanceFromHotel(null, PLACES_BY_ID['royal-castle']!)).toBeNull();
-        const near = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['royal-castle']!)!;
+        const nearResult = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['royal-castle']!);
+        expect(nearResult).not.toBeNull();
+        const near = nearResult!;
         expect(near.walkable).toBe(true);
         expect(near.routeKm).toBeLessThan(1);
         expect(near.routeKm).toBeGreaterThan(near.straightKm);
         expect(near.minutes).toBeGreaterThan(0);
 
-        const far = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['lazienki']!)!;
+        const farResult = distanceFromHotel(OLD_TOWN_HOTEL, PLACES_BY_ID['lazienki']!);
+        expect(farResult).not.toBeNull();
+        const far = farResult!;
         expect(far.walkable).toBe(false);
         expect(far.straightKm).toBeGreaterThan(2);
         expect(far.routeKm).toBeGreaterThan(far.straightKm);
